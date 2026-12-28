@@ -12,6 +12,7 @@ Modes
              lazily inside the first request, so this is the true first call);
 ``amortize`` the same request repeated N times in one process.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -22,7 +23,7 @@ import threading
 import time
 from pathlib import Path
 
-GIB = 2 ** 30
+GIB = 2**30
 
 
 def main() -> int:
@@ -45,8 +46,14 @@ def main() -> int:
 
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    receipt = {"schema": "yue2-lab-u-worker/1", "job_id": args.job_id, "mode": args.mode,
-               "status": "failed", "reason": None, "requests": []}
+    receipt = {
+        "schema": "yue2-lab-u-worker/1",
+        "job_id": args.job_id,
+        "mode": args.mode,
+        "status": "failed",
+        "reason": None,
+        "requests": [],
+    }
 
     def finish(code: int) -> int:
         (out / "worker_receipt.json").write_text(json.dumps(receipt, indent=2, default=str))
@@ -54,7 +61,6 @@ def main() -> int:
         return code
 
     try:
-        import numpy as np
         import soundfile as sf
         import torch
         import transformers
@@ -66,11 +72,18 @@ def main() -> int:
             raise RuntimeError(f"yue2 resolved to {here}, not the pinned upstream source")
         props = torch.cuda.get_device_properties(0)
         receipt["environment"] = {
-            "yue2_version": yue2.__version__, "yue2_path": here,
-            "torch": torch.__version__, "hip": torch.version.hip, "transformers": transformers.__version__,
-            "python": platform.python_version(), "gpu": props.name, "gcn": props.gcnArchName,
-            "device_total_gib": props.total_memory / GIB, "memory_budget_gib": args.memory_budget_gib,
-            "semantic_max_tokens": args.semantic_max, "abc_max_tokens": args.abc_max,
+            "yue2_version": yue2.__version__,
+            "yue2_path": here,
+            "torch": torch.__version__,
+            "hip": torch.version.hip,
+            "transformers": transformers.__version__,
+            "python": platform.python_version(),
+            "gpu": props.name,
+            "gcn": props.gcnArchName,
+            "device_total_gib": props.total_memory / GIB,
+            "memory_budget_gib": args.memory_budget_gib,
+            "semantic_max_tokens": args.semantic_max,
+            "abc_max_tokens": args.abc_max,
         }
 
         # Device-level used-memory sampler (includes the Windows desktop baseline).
@@ -93,8 +106,13 @@ def main() -> int:
         device_used_before = total - free
 
         t_init = time.perf_counter()
-        pipe = YuE2Pipeline.from_pretrained(model=args.model_dir, vae=args.vae_dir, device="cuda",
-                                            memory_budget_gib=args.memory_budget_gib, progress=False)
+        pipe = YuE2Pipeline.from_pretrained(
+            model=args.model_dir,
+            vae=args.vae_dir,
+            device="cuda",
+            memory_budget_gib=args.memory_budget_gib,
+            progress=False,
+        )
         receipt["init_s"] = time.perf_counter() - t_init
         receipt["weights"] = pipe.weights
         receipt["runtime_sha256"] = pipe.runtime_sha256
@@ -109,9 +127,14 @@ def main() -> int:
             torch.cuda.synchronize()
             t0 = time.perf_counter()
             start = time.time()
-            result = pipe(style=req["style"], lyrics=req["lyrics"], cot="full", seed=int(seed),
-                          abc_sampling={"max_tokens": args.abc_max},
-                          semantic_sampling={"max_tokens": args.semantic_max})
+            result = pipe(
+                style=req["style"],
+                lyrics=req["lyrics"],
+                cot="full",
+                seed=int(seed),
+                abc_sampling={"max_tokens": args.abc_max},
+                semantic_sampling={"max_tokens": args.semantic_max},
+            )
             wall = time.perf_counter() - t0
             torch.cuda.synchronize()
             end = time.time()
@@ -120,19 +143,29 @@ def main() -> int:
                 device_peak = state["peak"]
             info = sf.info(str(d / "audio.flac"))
             rec = {
-                "tag": tag, "excluded": excluded, "seed": int(seed), "wall_s": wall,
-                "start_utc": start, "end_utc": end,
+                "tag": tag,
+                "excluded": excluded,
+                "seed": int(seed),
+                "wall_s": wall,
+                "start_utc": start,
+                "end_utc": end,
                 "audio_s": len(result.audio) / result.sample_rate,
-                "frames": int(info.frames), "sample_rate": int(info.samplerate), "channels": int(info.channels),
-                "flac_subtype": str(info.subtype), "flac_sha256": __import__("hashlib").sha256((d / "audio.flac").read_bytes()).hexdigest(),
+                "frames": int(info.frames),
+                "sample_rate": int(info.samplerate),
+                "channels": int(info.channels),
+                "flac_subtype": str(info.subtype),
+                "flac_sha256": __import__("hashlib").sha256((d / "audio.flac").read_bytes()).hexdigest(),
                 "torch_peak_reserved_gib": torch.cuda.max_memory_reserved() / GIB,
                 "torch_peak_allocated_gib": torch.cuda.max_memory_allocated() / GIB,
-                "device_used_peak_gib": device_peak / GIB, "device_used_before_gib": device_used_before / GIB,
-                "timing": result.timing, "truncated": result.truncated,
+                "device_used_peak_gib": device_peak / GIB,
+                "device_used_before_gib": device_used_before / GIB,
+                "timing": result.timing,
+                "truncated": result.truncated,
                 "e2e_seconds": result.timing.get("e2e_seconds"),
                 "abc_tokens": (result.timing.get("abc") or {}).get("output_tokens"),
                 "semantic_tokens": (result.timing.get("semantic") or {}).get("output_tokens"),
-                "config": result.config, "request_identity": result.request_identity,
+                "config": result.config,
+                "request_identity": result.request_identity,
             }
             return rec
 
@@ -147,14 +180,20 @@ def main() -> int:
         timing = final["timing"]
         abc_t, sem_t = timing.get("abc") or {}, timing.get("semantic") or {}
         evidence = {
-            "abc.execution": abc_t.get("execution"), "semantic.execution": sem_t.get("execution"),
-            "abc.attention": abc_t.get("attention"), "semantic.attention": sem_t.get("attention"),
+            "abc.execution": abc_t.get("execution"),
+            "semantic.execution": sem_t.get("execution"),
+            "abc.attention": abc_t.get("attention"),
+            "semantic.attention": sem_t.get("attention"),
             "graph_fallback_reason": sem_t.get("graph_fallback_reason"),
-            "backend": final["config"].get("backend"), "quantization": final["config"].get("quantization"),
-            "model_dtype": final["config"].get("model_dtype"), "vae_dtype": final["config"].get("vae_dtype"),
-            "vae_decode": final["config"].get("vae_decode"), "vae_core_frames": final["config"].get("vae_core_frames"),
+            "backend": final["config"].get("backend"),
+            "quantization": final["config"].get("quantization"),
+            "model_dtype": final["config"].get("model_dtype"),
+            "vae_dtype": final["config"].get("vae_dtype"),
+            "vae_decode": final["config"].get("vae_decode"),
+            "vae_core_frames": final["config"].get("vae_core_frames"),
             "decoder_release": final["config"].get("decoder_release"),
-            "nar_seconds": timing.get("nar_seconds"), "vae_seconds": timing.get("vae_seconds"),
+            "nar_seconds": timing.get("nar_seconds"),
+            "vae_seconds": timing.get("vae_seconds"),
             "load": timing.get("load"),
         }
         reasons = []
@@ -168,17 +207,25 @@ def main() -> int:
         if final["config"].get("model_dtype") != "bfloat16" or final["config"].get("vae_dtype") != "float32":
             reasons.append("unexpected dtypes")
         truncated = bool(final["truncated"].get("abc") or final["truncated"].get("semantic"))
-        receipt.update({
-            "status": "truncated" if truncated else ("ok" if not reasons else "unverified"),
-            "verified": not reasons, "truncated": truncated,
-            "reason": None if (not reasons and not truncated) else "; ".join(reasons),
-            "wall_s": final["wall_s"], "audio_s": final["audio_s"], "peak_gib": final["torch_peak_reserved_gib"],
-            "evidence": evidence, "abc_tokens": final["abc_tokens"], "semantic_tokens": final["semantic_tokens"],
-        })
+        receipt.update(
+            {
+                "status": "truncated" if truncated else ("ok" if not reasons else "unverified"),
+                "verified": not reasons,
+                "truncated": truncated,
+                "reason": None if (not reasons and not truncated) else "; ".join(reasons),
+                "wall_s": final["wall_s"],
+                "audio_s": final["audio_s"],
+                "peak_gib": final["torch_peak_reserved_gib"],
+                "evidence": evidence,
+                "abc_tokens": final["abc_tokens"],
+                "semantic_tokens": final["semantic_tokens"],
+            }
+        )
         stop.set()
         return finish(0)
     except Exception as exc:
         import traceback
+
         receipt["status"] = "failed"
         receipt["reason"] = f"{type(exc).__name__}: {exc}"[:600]
         receipt["traceback"] = traceback.format_exc()[-3000:]

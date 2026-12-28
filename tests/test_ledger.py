@@ -1,5 +1,5 @@
 """Ledger contract: the same rules the companion analysis notebook enforces."""
-import json
+
 import math
 
 import pytest
@@ -10,9 +10,24 @@ STAGES = {"S0", "S1", "S2", "S3", "S4"}
 
 
 def row(stage="S0", case="c-1", seed=1, repeat=0, **over):
-    base = {"suite": "t", "source": "live", "stage": stage, "case_id": case, "seed": seed, "repeat": repeat,
-            "status": "ok", "verified": True, "truncated": False, "wall_s": 100.0, "audio_s": 80.0,
-            "peak_gib": 17.0, "per_pct": None, "songbench": None, "muq_mulan": None, "allmusiccaps": None}
+    base = {
+        "suite": "t",
+        "source": "live",
+        "stage": stage,
+        "case_id": case,
+        "seed": seed,
+        "repeat": repeat,
+        "status": "ok",
+        "verified": True,
+        "truncated": False,
+        "wall_s": 100.0,
+        "audio_s": 80.0,
+        "peak_gib": 17.0,
+        "per_pct": None,
+        "songbench": None,
+        "muq_mulan": None,
+        "allmusiccaps": None,
+    }
     base.update(over)
     return base
 
@@ -93,12 +108,12 @@ def test_null_identity_rejected_but_absent_is_tolerated():
     """A null identity (old U rows) is a gap; the U worker reports no identity, so its rows carry no key at all."""
     with pytest.raises(ledger.LedgerError, match="vae_sha256"):
         ledger.validate_rows([row(vae_sha256="vae-A"), row("S4", vae_sha256=None)], STAGES)
-    u = row("S4")   # stand-in for a U row: no identity keys
+    u = row("S4")  # stand-in for a U row: no identity keys
     for k in ledger.IDENTITY:
         u.pop(k, None)
     u["stage"] = "U"
     ledger.validate_rows([row(vae_sha256="vae-A"), u], STAGES | {"U"})
-    with pytest.raises(ledger.LedgerError, match="vae_sha256"):   # an S row may not omit it
+    with pytest.raises(ledger.LedgerError, match="vae_sha256"):  # an S row may not omit it
         ledger.validate_rows([row(vae_sha256="vae-A"), row("S1")], STAGES)
 
 
@@ -124,15 +139,17 @@ def test_upsert_keeps_scores_of_a_rerecorded_row(tmp_path):
     stored = ledger.read_jsonl(path)[0]
     stored.update(per_pct=7.5, songbench=6.4)
     ledger.upsert(path, stored)
-    ledger.upsert(path, row("S1", wall_s=50.0))            # fresh row from the receipt: no scores yet
+    ledger.upsert(path, row("S1", wall_s=50.0))  # fresh row from the receipt: no scores yet
     again = ledger.read_jsonl(path)[0]
     assert again["per_pct"] == 7.5 and again["songbench"] == 6.4
 
 
 def test_paired_uses_intersection_only():
-    rows = [row("S0", case="a", wall_s=100, audio_s=100, peak_gib=18),
-            row("S1", case="a", wall_s=80, audio_s=100, peak_gib=16),
-            row("S0", case="b", wall_s=100, audio_s=100, peak_gib=18)]
+    rows = [
+        row("S0", case="a", wall_s=100, audio_s=100, peak_gib=18),
+        row("S1", case="a", wall_s=80, audio_s=100, peak_gib=16),
+        row("S0", case="b", wall_s=100, audio_s=100, peak_gib=18),
+    ]
     p = ledger.paired(rows, "S0", "S1")
     assert p["n"] == 1 and p["missing_trial"] == 1
     assert p["speedup"] == pytest.approx(1.25)
@@ -149,9 +166,9 @@ def test_missing_scores_do_not_count_as_pairs():
 def test_weighted_rtf_definition():
     rows = [row("S0", case="a", wall_s=100, audio_s=100), row("S0", case="b", wall_s=300, audio_s=100)]
     s = ledger.summarize(rows, "S0")
-    assert s["rtf"] == pytest.approx(2.0)          # (100+300) / (100+100), not the mean of 1.0 and 3.0
+    assert s["rtf"] == pytest.approx(2.0)  # (100+300) / (100+100), not the mean of 1.0 and 3.0
     assert s["sec_per_min"] == pytest.approx(120.0)
-    assert s["peak_gib"] == 17.0                   # max, not mean
+    assert s["peak_gib"] == 17.0  # max, not mean
 
 
 def test_common_keys():

@@ -4,10 +4,12 @@ title: "YuE2-ROCm-Lab: a five-level, evidence-first optimisation lab for YuE2 on
 type: software
 authors:
   - name: "YuE2-ROCm-Lab contributors"
-    affiliation: "YuE2-ROCm-Lab"
+    affiliation: "AIwork4me"
 version: 0.1.0
-date-released: "2026-12-28"
-license: Apache-2.0
+date-released: "2026-12-29"
+license: MIT
+repository-code: "https://github.com/AIwork4me/YuE2-ROCm-Lab"
+url: "https://github.com/AIwork4me/YuE2-ROCm-Lab"
 abstract: >-
   A teaching project that runs the real YuE2 model on one RX 7900 XTX (gfx1100, WSL2,
   ROCm 10.1) through five implementations - BF16 baseline, INT8 H128 weights, fused

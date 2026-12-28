@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions & show-and-tell　提问与成果展示
+    url: https://github.com/AIwork4me/YuE2-ROCm-Lab/discussions
+    about: Usage questions, your own measurements on other cards, teaching experiences. 使用问题、你在其他显卡上的实测、教学经验。
+  - name: Security vulnerability　安全问题
+    url: https://github.com/AIwork4me/YuE2-ROCm-Lab/security/advisories/new
+    about: Please report security problems privately, not as a public issue. 请走私密通道。

@@ -1,6 +1,8 @@
 # Third-party notices　第三方声明
 
-本仓库的**代码**以 Apache-2.0 发布（见 `LICENSE`）。它**不包含**模型权重、音频、歌词、ASR 原文，也不包含任何第三方源代码；下面列出的组件都是在本机按各自条款取得后由 lab 调用的。条款分三类说明：代码、模型、评测资源。
+本仓库的**代码**以 MIT 发布（见 `LICENSE`）。它**不包含**模型权重、音频、歌词、ASR 原文，也不包含任何第三方源代码；下面列出的组件都是在本机按各自条款取得后由 lab 调用的。条款分三类说明：代码、模型、评测资源。
+
+*English summary: the code in this repository is released under the MIT License. It contains no model weights, audio, lyrics or third-party source code; the components below are obtained on your own machine under their own terms. The model weights are CC BY-NC 4.0 (non-commercial) and are not redistributed.*
 
 ## 代码
 

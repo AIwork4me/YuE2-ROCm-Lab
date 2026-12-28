@@ -12,6 +12,7 @@ wall_s, audio_s, peak_gib, per_pct, songbench, muq_mulan, allmusiccaps
 plus constant provenance fields shared by every ok row of the file:
 runtime_id, base_revision, memory_method, timing_scope, eval_protocol.
 """
+
 from __future__ import annotations
 
 import json
@@ -26,8 +27,20 @@ SCORE_FIELDS = ("per_pct", "songbench", "muq_mulan", "allmusiccaps")
 PROVENANCE = ("runtime_id", "base_revision", "memory_method", "timing_scope", "eval_protocol")
 # weight identity: one VAE checkpoint and one base checkpoint per file (S4 changes the decode policy only)
 IDENTITY = ("vae_sha256", "base_model_sha256")
-REQUIRED = ("suite", "source", "stage", "case_id", "seed", "repeat", "status",
-            "verified", "truncated", "wall_s", "audio_s", "peak_gib")
+REQUIRED = (
+    "suite",
+    "source",
+    "stage",
+    "case_id",
+    "seed",
+    "repeat",
+    "status",
+    "verified",
+    "truncated",
+    "wall_s",
+    "audio_s",
+    "peak_gib",
+)
 
 
 class LedgerError(ValueError):
@@ -42,17 +55,21 @@ def validate_rows(rows: list[dict], stages) -> list[dict]:
     """Same checks as the companion notebook plus the provenance-constant rule."""
     seen, suites = set(), set()
     for i, r in enumerate(rows, 1):
-        def check(cond, note):
+
+        def check(cond, note, row=i):
             if not cond:
-                raise LedgerError(f"row {i}: {note}")
+                raise LedgerError(f"row {row}: {note}")
+
         check(isinstance(r, dict), "row must be a JSON object")
         for field in ("suite", "stage", "case_id", "status"):
             v = r.get(field)
             check(isinstance(v, str) and v.strip(), f"missing or invalid {field}")
         check(r.get("source") == "live", "only live measurements are accepted")
         check(r["stage"] in stages, f"unknown stage {r['stage']!r}")
-        check(type(r.get("seed")) is int and type(r.get("repeat")) is int and r["repeat"] >= 0,
-              "seed and repeat must be integers, repeat counted from zero")
+        check(
+            type(r.get("seed")) is int and type(r.get("repeat")) is int and r["repeat"] >= 0,
+            "seed and repeat must be integers, repeat counted from zero",
+        )
         suites.add(r["suite"])
         check(len(suites) == 1, "several suites mixed in one file")
         k = r["stage"], key(r)
@@ -61,8 +78,7 @@ def validate_rows(rows: list[dict], stages) -> list[dict]:
         if r["status"] != "ok":
             check(bool(r.get("reason")), "non-ok rows must carry a reason")
             continue
-        check(r.get("truncated") is False and r.get("verified") is True,
-              "truncated or unverified rows cannot be ok")
+        check(r.get("truncated") is False and r.get("verified") is True, "truncated or unverified rows cannot be ok")
         for field in ("wall_s", "audio_s") + METRICS:
             v = r.get(field)
             if field in METRICS[1:] and v is None:
@@ -103,7 +119,7 @@ def write_jsonl(path: Path, rows: list[dict]) -> None:
     os.replace(tmp, path)
 
 
-SCORE_FIELDS = METRICS[1:]   # attached later by `score`
+SCORE_FIELDS = METRICS[1:]  # attached later by `score`
 
 
 def upsert(path: Path, row: dict) -> list[dict]:
@@ -138,10 +154,14 @@ def summarize(rows, stage) -> dict:
     valid = [r for r in rows if r["stage"] == stage and r["status"] == "ok"]
     t = sum(r["wall_s"] for r in valid)
     d = sum(r["audio_s"] for r in valid)
-    out = dict(n=len(valid), total=sum(1 for r in rows if r["stage"] == stage),
-               wall_s=mean([r["wall_s"] for r in valid]),
-               audio_s=mean([r["audio_s"] for r in valid]),
-               rtf=t / d if d else None, sec_per_min=60 * t / d if d else None)
+    out = dict(
+        n=len(valid),
+        total=sum(1 for r in rows if r["stage"] == stage),
+        wall_s=mean([r["wall_s"] for r in valid]),
+        audio_s=mean([r["audio_s"] for r in valid]),
+        rtf=t / d if d else None,
+        sec_per_min=60 * t / d if d else None,
+    )
     for metric in METRICS:
         xs = [r[metric] for r in valid if r.get(metric) is not None]
         out[metric] = max(xs) if xs and metric == "peak_gib" else mean(xs)
@@ -164,24 +184,34 @@ def paired(rows, base: str, trial: str) -> dict:
 
     def total(which, field):
         return sum(p[which][field] for p in pairs)
+
     a, b = total(0, "wall_s"), total(1, "wall_s")
     da, db = total(0, "audio_s"), total(1, "audio_s")
-    out = dict(n=len(pairs), missing_base=len(right) - len(common),
-               missing_trial=len(left) - len(common),
-               speedup=a / b if b else None,
-               saved_s=(a - b) / len(pairs) if pairs else None,
-               audio_delta_s=(db - da) / len(pairs) if pairs else None,
-               rtf_ratio=(a / da) / (b / db) if da and db else None,
-               saved_per_min=60 * (a / da - b / db) if da and db else None)
-    for field, name in (("peak_gib", "mem_saved_gib"), ("per_pct", "per_delta_pp"),
-                        ("songbench", "songbench_delta"), ("muq_mulan", "muq_delta"),
-                        ("allmusiccaps", "caps_delta")):
-        xs = [y[field] - x[field] for x, y in pairs
-              if x.get(field) is not None and y.get(field) is not None]
+    out = dict(
+        n=len(pairs),
+        missing_base=len(right) - len(common),
+        missing_trial=len(left) - len(common),
+        speedup=a / b if b else None,
+        saved_s=(a - b) / len(pairs) if pairs else None,
+        audio_delta_s=(db - da) / len(pairs) if pairs else None,
+        rtf_ratio=(a / da) / (b / db) if da and db else None,
+        saved_per_min=60 * (a / da - b / db) if da and db else None,
+    )
+    for field, name in (
+        ("peak_gib", "mem_saved_gib"),
+        ("per_pct", "per_delta_pp"),
+        ("songbench", "songbench_delta"),
+        ("muq_mulan", "muq_delta"),
+        ("allmusiccaps", "caps_delta"),
+    ):
+        xs = [y[field] - x[field] for x, y in pairs if x.get(field) is not None and y.get(field) is not None]
         out[name] = mean([-x for x in xs] if field == "peak_gib" else xs)
         out[name + "_n"] = len(xs)
-    first = [y["first_request_s"] - x["first_request_s"] for x, y in pairs
-             if x.get("first_request_s") is not None and y.get("first_request_s") is not None]
+    first = [
+        y["first_request_s"] - x["first_request_s"]
+        for x, y in pairs
+        if x.get("first_request_s") is not None and y.get("first_request_s") is not None
+    ]
     out["first_request_delta_s"], out["first_request_delta_n"] = mean(first), len(first)
     return out
 
@@ -207,11 +237,18 @@ def write_manifest(cfg, suite: str) -> dict:
         d[r["status"]] = d.get(r["status"], 0) + 1
     cov = cfg.score_dir / suite / "coverage.json"
     manifest = {
-        "schema": "yue2-lab-manifest/1", "suite": suite, "preset": plan.get("preset"),
-        "plan_sha256": plan.get("plan_sha256"), "jobs_planned": len(plan.get("jobs", [])),
-        "by_stage": by_stage, "attempts": len(attempts),
-        "failed_attempts": [{"ts": a.get("ts"), "job_id": a.get("job_id"), "status": a.get("status"), "reason": a.get("reason")}
-                            for a in attempts if a.get("status") not in ("ok", "truncated")],
+        "schema": "yue2-lab-manifest/1",
+        "suite": suite,
+        "preset": plan.get("preset"),
+        "plan_sha256": plan.get("plan_sha256"),
+        "jobs_planned": len(plan.get("jobs", [])),
+        "by_stage": by_stage,
+        "attempts": len(attempts),
+        "failed_attempts": [
+            {"ts": a.get("ts"), "job_id": a.get("job_id"), "status": a.get("status"), "reason": a.get("reason")}
+            for a in attempts
+            if a.get("status") not in ("ok", "truncated")
+        ],
         "score_coverage": json.loads(cov.read_text(encoding="utf-8")) if cov.is_file() else None,
         "listening_page": (cfg.listening_dir / suite / "index.html").is_file(),
         "files": sorted(str(p.relative_to(run)) for p in run.rglob("*") if p.is_file() and "receipts" not in p.parts),

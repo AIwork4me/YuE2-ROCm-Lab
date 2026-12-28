@@ -6,6 +6,7 @@ directory and used from there through PYTHONPATH; JIT caches are seeded from
 the validated runtime so the lab starts warm; MIOpen caches are kept separate
 for the V0 (default find) and V1 (FAST) VAE policies.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -37,8 +38,7 @@ def sha256_file(path: Path, block: int = 8 << 20) -> str:
 
 
 def git(repo: Path, *args: str) -> str:
-    return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True,
-                          text=True).stdout.strip()
+    return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True).stdout.strip()
 
 
 def _copy_tree(src: Path, dst: Path, ignore=("__pycache__", ".git", "test", "tests")) -> None:
@@ -65,8 +65,7 @@ def prepare_runtime(cfg: LabConfig, force: bool = False) -> dict:
         return json.loads(identity_file.read_text())
     dst.parent.mkdir(parents=True, exist_ok=True)
     head = git(src_repo, "rev-parse", "HEAD")
-    diff = subprocess.run(["git", "-C", str(src_repo), "diff", "HEAD"], check=True,
-                          capture_output=True).stdout
+    diff = subprocess.run(["git", "-C", str(src_repo), "diff", "HEAD"], check=True, capture_output=True).stdout
     status = git(src_repo, "status", "--porcelain")
     untracked = [line[3:] for line in status.splitlines() if line.startswith("??")]
     _copy_tree(src_repo / "python", dst / "python")
@@ -81,8 +80,15 @@ def prepare_runtime(cfg: LabConfig, force: bool = False) -> dict:
         "flash_float_head": git(cfg.flash_float_repo, "rev-parse", "HEAD"),
         "flash_float_status_clean": git(cfg.flash_float_repo, "status", "--porcelain") == "",
         "runtime_id": "sglang-" + head[:9] + "+wt" + hashlib.sha256(diff).hexdigest()[:8],
-        "files": tree_manifest(dst, ("python/sglang/srt/models/yue2/*.py", "python/sglang/srt/models/yue2/csrc/*",
-                                     "python/sglang/srt/model_loader/yue2_loader.py", "experimental/yue2/*.py")),
+        "files": tree_manifest(
+            dst,
+            (
+                "python/sglang/srt/models/yue2/*.py",
+                "python/sglang/srt/models/yue2/csrc/*",
+                "python/sglang/srt/model_loader/yue2_loader.py",
+                "experimental/yue2/*.py",
+            ),
+        ),
         "prepared_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
     identity_file.parent.mkdir(parents=True, exist_ok=True)
@@ -110,8 +116,11 @@ def seed_caches(cfg: LabConfig, force: bool = False) -> dict:
     src = cfg.rocm_root
     done = {}
     targets = {
-        "torch_extensions": (src / "torch_extensions", cache / "torch_extensions",
-                             ("yue2_gemv", "yue2_int8_block_gemv_12c4e7fc6b19df56")),
+        "torch_extensions": (
+            src / "torch_extensions",
+            cache / "torch_extensions",
+            ("yue2_gemv", "yue2_int8_block_gemv_12c4e7fc6b19df56"),
+        ),
         "triton_cache": (src / "triton_cache", cache / "triton_cache", None),
         "miopen_v1": (src / "miopen_cache", cache / "miopen_v1", None),
     }

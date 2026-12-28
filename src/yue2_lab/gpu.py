@@ -6,6 +6,7 @@ whole-card view comes from the Windows performance counters
 small PowerShell loop. PyTorch's own peak is recorded separately inside the
 generation worker; the two are never added together.
 """
+
 from __future__ import annotations
 
 import json
@@ -57,8 +58,9 @@ def _to_win(path: Path) -> str:
 
 
 def _ps(args: list[str], timeout: float = 60) -> str:
-    result = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", *args],
-                            capture_output=True, text=True, timeout=timeout)
+    result = subprocess.run(
+        [POWERSHELL, "-NoProfile", "-NonInteractive", *args], capture_output=True, text=True, timeout=timeout
+    )
     return result.stdout.strip()
 
 
@@ -68,10 +70,12 @@ def windows_env_events(hours: float = 24) -> dict:
     This host has shown them for weeks, also while no lab job was running; they
     are reported as context, never as an excuse for a failed run.
     """
-    script = (f"$since=(Get-Date).AddHours(-{hours}); "
-              "$e=Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Windows Error Reporting'; StartTime=$since} -ErrorAction SilentlyContinue "
-              "| Where-Object { $_.Message -match 'LiveKernelEvent' }; "
-              "'{\"count\":' + @($e).Count + ',\"last\":' + ($(if (@($e).Count) { '\"' + ($e | Select-Object -First 1).TimeCreated.ToString('s') + '\"' } else { 'null' })) + '}'")
+    script = (
+        f"$since=(Get-Date).AddHours(-{hours}); "
+        "$e=Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Windows Error Reporting'; StartTime=$since} -ErrorAction SilentlyContinue "
+        "| Where-Object { $_.Message -match 'LiveKernelEvent' }; "
+        "'{\"count\":' + @($e).Count + ',\"last\":' + ($(if (@($e).Count) { '\"' + ($e | Select-Object -First 1).TimeCreated.ToString('s') + '\"' } else { 'null' })) + '}'"
+    )
     try:
         return json.loads(_ps(["-Command", script], timeout=90))
     except Exception:  # informational only
@@ -89,7 +93,7 @@ def read_usage(cfg: LabConfig) -> dict | None:
 
 
 def gib(bytes_value) -> float | None:
-    return None if bytes_value is None else bytes_value / 2 ** 30
+    return None if bytes_value is None else bytes_value / 2**30
 
 
 def wait_until_idle(cfg: LabConfig, threshold_gib: float, timeout_s: float = 180) -> dict:
@@ -113,8 +117,7 @@ def idle_baseline(cfg: LabConfig, samples: int = 3) -> dict:
             values.append(usage["dedicated"])
         time.sleep(1)
     values.sort()
-    return {"dedicated_gib": gib(values[len(values) // 2]) if values else None,
-            "samples": len(values)}
+    return {"dedicated_gib": gib(values[len(values) // 2]) if values else None, "samples": len(values)}
 
 
 def _read_with_retry(path: Path, attempts: int = 8, wait_s: float = 0.25) -> str:
@@ -162,11 +165,23 @@ class CardSampler:
         self.proc = None
 
     def __enter__(self):
-        args = ["-ExecutionPolicy", "Bypass", "-File", _to_win(self.script),
-                "-Out", _to_win(self.raw), "-Luid", self.cfg.windows_gpu_instance,
-                "-IntervalMs", str(self.interval), "-StopFile", _to_win(self.stop)]
-        self.proc = subprocess.Popen([POWERSHELL, "-NoProfile", "-NonInteractive", *args],
-                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        args = [
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            _to_win(self.script),
+            "-Out",
+            _to_win(self.raw),
+            "-Luid",
+            self.cfg.windows_gpu_instance,
+            "-IntervalMs",
+            str(self.interval),
+            "-StopFile",
+            _to_win(self.stop),
+        ]
+        self.proc = subprocess.Popen(
+            [POWERSHELL, "-NoProfile", "-NonInteractive", *args], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        )
         return self
 
     def __exit__(self, *exc):
@@ -219,21 +234,24 @@ def window_summary(rows: list[dict]) -> dict:
     dedicated = [gib(r["dedicated"]) for r in rows if r.get("dedicated") is not None]
     shared = [gib(r["shared"]) for r in rows if r.get("shared") is not None]
     committed = [gib(r["committed"]) for r in rows if r.get("committed") is not None]
-    host_free = [r["host_free_kb"] / 2 ** 20 for r in rows if isinstance(r.get("host_free_kb"), int)]
-    return {"samples": len(rows),
-            "card_dedicated_peak_gib": max(dedicated) if dedicated else None,
-            "card_dedicated_min_gib": min(dedicated) if dedicated else None,
-            "card_shared_peak_gib": max(shared) if shared else None,
-            "card_committed_peak_gib": max(committed) if committed else None,
-            "host_free_min_gib": min(host_free) if host_free else None,
-            "interval_ms": 500}
+    host_free = [r["host_free_kb"] / 2**20 for r in rows if isinstance(r.get("host_free_kb"), int)]
+    return {
+        "samples": len(rows),
+        "card_dedicated_peak_gib": max(dedicated) if dedicated else None,
+        "card_dedicated_min_gib": min(dedicated) if dedicated else None,
+        "card_shared_peak_gib": max(shared) if shared else None,
+        "card_committed_peak_gib": max(committed) if committed else None,
+        "host_free_min_gib": min(host_free) if host_free else None,
+        "interval_ms": 500,
+    }
 
 
 def other_gpu_processes() -> list[str]:
     """Left-over generation servers or lab workers still alive (should be empty)."""
     try:
-        out = subprocess.run(["pgrep", "-af", "sglang_entry.py serve|yue2_lab.workers|f10_sglang_entry"],
-                             capture_output=True, text=True).stdout.splitlines()
+        out = subprocess.run(
+            ["pgrep", "-af", "sglang_entry.py serve|yue2_lab.workers|f10_sglang_entry"], capture_output=True, text=True
+        ).stdout.splitlines()
     except FileNotFoundError:
         return []
     return [line for line in out if "pgrep" not in line]

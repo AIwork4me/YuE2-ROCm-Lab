@@ -5,6 +5,7 @@ local path, and never a weight byte. Readers fetch the artifacts themselves unde
 their own licence terms (see THIRD_PARTY_NOTICES.md); ``doctor`` compares the local
 copies with this file and reports every mismatch.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -13,14 +14,19 @@ import subprocess
 import time
 from pathlib import Path
 
-from .config import LabConfig, REPO_ROOT
+from .config import REPO_ROOT, LabConfig
 from .prepare import RUNTIME_PINS
 
 SCHEMA = "yue2-lab-artifacts-lock/1"
 
 # role, repository, revision, file inside the artifact directory
 ARTIFACTS = (
-    ("base_model.safetensors", RUNTIME_PINS["base_model_repo"], RUNTIME_PINS["base_model_revision"], "model.safetensors"),
+    (
+        "base_model.safetensors",
+        RUNTIME_PINS["base_model_repo"],
+        RUNTIME_PINS["base_model_revision"],
+        "model.safetensors",
+    ),
     ("base_model.config", RUNTIME_PINS["base_model_repo"], RUNTIME_PINS["base_model_revision"], "config.json"),
     ("int8_delta.safetensors", RUNTIME_PINS["int8_repo"], RUNTIME_PINS["int8_revision"], "ar_int8.safetensors"),
     ("int8_delta.quant_config", RUNTIME_PINS["int8_repo"], RUNTIME_PINS["int8_revision"], "quant_config.json"),
@@ -53,8 +59,7 @@ def build_lock(cfg: LabConfig, cache: dict | None = None) -> dict:
     items = []
     for role, repo, revision, name in ARTIFACTS:
         path = artifact_dir(cfg, role) / name
-        entry = {"role": role, "repo": repo, "revision": revision, "file": name,
-                 "terms": WEIGHT_TERMS.get(repo)}
+        entry = {"role": role, "repo": repo, "revision": revision, "file": name, "terms": WEIGHT_TERMS.get(repo)}
         if path.is_file():
             st = path.stat()
             hit = cache.get(str(path))
@@ -68,21 +73,41 @@ def build_lock(cfg: LabConfig, cache: dict | None = None) -> dict:
             entry["status"] = "missing"
         items.append(entry)
     runtime = cfg.private_dir / "runtime" / "runtime_identity.json"
-    code = {"runtime": {k: v for k, v in json.loads(runtime.read_text()).items()
-                        if k in ("source_head", "tracked_diff_sha256", "runtime_id", "flash_float_head",
-                                 "sglang_upstream", "untracked_files")} if runtime.is_file() else {}}
+    code = {
+        "runtime": {
+            k: v
+            for k, v in json.loads(runtime.read_text()).items()
+            if k
+            in (
+                "source_head",
+                "tracked_diff_sha256",
+                "runtime_id",
+                "flash_float_head",
+                "sglang_upstream",
+                "untracked_files",
+            )
+        }
+        if runtime.is_file()
+        else {}
+    }
     verify = cfg.u_src.parent / "UPSTREAM_VERIFY.json"
     if verify.is_file():
         data = json.loads(verify.read_text())
         code["upstream"] = {"repo": data["repo"], "commit": data["commit"], "commit_date": data.get("commit_date")}
     release = cfg.eval_root / "release.json"
     if release.is_file():
-        code["evaluator"] = {"release_sha256": sha256_file(release), "files": len(
-            json.loads(release.read_text()).get("code_files", {}))}
-    return {"schema": SCHEMA, "generated_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-            "note": "Digests of the artifacts this lab measured. Fetch them yourself from the named "
-                    "repositories under their own terms; nothing here is redistributable.",
-            "weights": items, "code": code}
+        code["evaluator"] = {
+            "release_sha256": sha256_file(release),
+            "files": len(json.loads(release.read_text()).get("code_files", {})),
+        }
+    return {
+        "schema": SCHEMA,
+        "generated_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "note": "Digests of the artifacts this lab measured. Fetch them yourself from the named "
+        "repositories under their own terms; nothing here is redistributable.",
+        "weights": items,
+        "code": code,
+    }
 
 
 def write_lock(cfg: LabConfig, path: Path | None = None, cache_path: Path | None = None) -> dict:

@@ -1,0 +1,39 @@
+name: Feature request　功能建议
+description: A new measurement, stage, notebook or a better teaching flow　新的测量项、级别、notebook 或教学流程
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea　想法
+      description: What should a reader be able to see or decide afterwards?
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: How would we know it works?　怎样证明它有效
+      description: The lab only accepts a change with evidence — which switch, counter or measurement would prove the new behaviour?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Scope　范围
+      options:
+        - one topic per step is preserved (a new level, probe or ablation)
+        - new measurement or metric
+        - notebooks / teaching flow
+        - tooling (export, CI, doctor)
+        - documentation
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks　确认
+      options:
+        - label: It keeps the ledger contract (fields, `source="live"`, provenance constants, pairing rules).

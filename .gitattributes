@@ -1,0 +1,21 @@
+# Text files: normalise to LF in the repository, let the platform decide on checkout
+* text=auto eol=lf
+
+# Windows helper files keep CRLF where a Windows tool reads them directly
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.flac binary
+*.wav binary
+*.zip binary
+
+# Language statistics: notebooks count as Jupyter, not as JSON
+*.ipynb linguist-language=Jupyter Notebook
+# Produced by tools, not typed by hand: collapse their diffs and keep them out of the language stats
+artifacts.lock linguist-generated=true
+requirements.lock linguist-generated=true
+docs/charts/** linguist-generated=true

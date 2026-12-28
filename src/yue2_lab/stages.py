@@ -17,6 +17,7 @@ Everything else — sampler, JIT BF16 GEMV, NAR fast path, session pooling, the
 difference between two adjacent stages can be attributed to that one topic.
 ``check_ladder`` fails loudly when this invariant is broken.
 """
+
 from __future__ import annotations
 
 from .config import LabConfig
@@ -36,21 +37,36 @@ STAGE_CHANGES = {
     "S3": "HIP Graph 回放",
     "S4": "同权重优化 VAE 实现",
 }
+# English twins for the English README and the charts.
+STAGE_LABELS_EN = {
+    "S0": "BF16 baseline",
+    "S1": "+ H128 INT8",
+    "S2": "+ HIP fusion",
+    "S3": "+ HIP Graph",
+    "S4": "+ VAE policy",
+}
+STAGE_CHANGES_EN = {
+    "S0": "BF16 in the same runtime",
+    "S1": "H128 INT8 weights in the AR decode",
+    "S2": "fused HIP activation quantisation",
+    "S3": "HIP Graph replay",
+    "S4": "same VAE weights, FAST find policy",
+}
 ADJACENT_PAIRS = (("S0", "S1"), ("S1", "S2"), ("S2", "S3"), ("S3", "S4"))
 
 # Keys whose value differs between at least two stages.
 LADDER_KEYS = (
-    "MODEL",                               # "base" (BF16 checkpoint) or "int8" (delta link)
+    "MODEL",  # "base" (BF16 checkpoint) or "int8" (delta link)
     "USE_INT8",
-    "SGLANG_YUE2_INT8",                    # master switch for the INT8 H128 path
-    "SGLANG_YUE2_INT8_FUSED_QUANT",        # 0 = step-by-step reference, 1 = fused kernel B0
-    "SGLANG_YUE2_INT8_QUANT_REF",          # reference arithmetic when not fused ("legacy" = R_legacy)
-    "SGLANG_YUE2_EAGER_DECODE",            # "1" = GraphAR runs each decode step eagerly (capture off);
-                                            # "auto" = capture on HIP with flash attention
-    "SGLANG_YUE2_STEP_GRAPH",              # 1 = sampler fused into the captured AR step graph
-    "SGLANG_YUE2_VELOCITY_GRAPH",          # 1 = NAR velocity evaluation through captured graphs
-    "MIOPEN_FIND_MODE",                    # unset = MIOpen default find (V0), "FAST" = optimised (V1)
-    "MIOPEN_CACHE",                        # which MIOpen cache directory is restored
+    "SGLANG_YUE2_INT8",  # master switch for the INT8 H128 path
+    "SGLANG_YUE2_INT8_FUSED_QUANT",  # 0 = step-by-step reference, 1 = fused kernel B0
+    "SGLANG_YUE2_INT8_QUANT_REF",  # reference arithmetic when not fused ("legacy" = R_legacy)
+    "SGLANG_YUE2_EAGER_DECODE",  # "1" = GraphAR runs each decode step eagerly (capture off);
+    # "auto" = capture on HIP with flash attention
+    "SGLANG_YUE2_STEP_GRAPH",  # 1 = sampler fused into the captured AR step graph
+    "SGLANG_YUE2_VELOCITY_GRAPH",  # 1 = NAR velocity evaluation through captured graphs
+    "MIOPEN_FIND_MODE",  # unset = MIOpen default find (V0), "FAST" = optimised (V1)
+    "MIOPEN_CACHE",  # which MIOpen cache directory is restored
 )
 
 # Identical in S0..S4. Values follow the validated 1.6 configuration
@@ -90,21 +106,56 @@ _NO_GRAPH = {"SGLANG_YUE2_EAGER_DECODE": "1", "SGLANG_YUE2_STEP_GRAPH": "0", "SG
 _GRAPH = {"SGLANG_YUE2_EAGER_DECODE": "auto", "SGLANG_YUE2_STEP_GRAPH": "1", "SGLANG_YUE2_VELOCITY_GRAPH": "1"}
 
 STAGE_ENV = {
-    "S0": {"MODEL": "base", "USE_INT8": "0", "SGLANG_YUE2_INT8": "0",
-           "SGLANG_YUE2_INT8_FUSED_QUANT": "0", "SGLANG_YUE2_INT8_QUANT_REF": "legacy",
-           **_NO_GRAPH, "MIOPEN_FIND_MODE": None, "MIOPEN_CACHE": "v0"},
-    "S1": {"MODEL": "int8", "USE_INT8": "1", "SGLANG_YUE2_INT8": "1",
-           "SGLANG_YUE2_INT8_FUSED_QUANT": "0", "SGLANG_YUE2_INT8_QUANT_REF": "legacy",
-           **_NO_GRAPH, "MIOPEN_FIND_MODE": None, "MIOPEN_CACHE": "v0"},
-    "S2": {"MODEL": "int8", "USE_INT8": "1", "SGLANG_YUE2_INT8": "1",
-           "SGLANG_YUE2_INT8_FUSED_QUANT": "1", "SGLANG_YUE2_INT8_QUANT_REF": None,
-           **_NO_GRAPH, "MIOPEN_FIND_MODE": None, "MIOPEN_CACHE": "v0"},
-    "S3": {"MODEL": "int8", "USE_INT8": "1", "SGLANG_YUE2_INT8": "1",
-           "SGLANG_YUE2_INT8_FUSED_QUANT": "1", "SGLANG_YUE2_INT8_QUANT_REF": None,
-           **_GRAPH, "MIOPEN_FIND_MODE": None, "MIOPEN_CACHE": "v0"},
-    "S4": {"MODEL": "int8", "USE_INT8": "1", "SGLANG_YUE2_INT8": "1",
-           "SGLANG_YUE2_INT8_FUSED_QUANT": "1", "SGLANG_YUE2_INT8_QUANT_REF": None,
-           **_GRAPH, "MIOPEN_FIND_MODE": "FAST", "MIOPEN_CACHE": "v1"},
+    "S0": {
+        "MODEL": "base",
+        "USE_INT8": "0",
+        "SGLANG_YUE2_INT8": "0",
+        "SGLANG_YUE2_INT8_FUSED_QUANT": "0",
+        "SGLANG_YUE2_INT8_QUANT_REF": "legacy",
+        **_NO_GRAPH,
+        "MIOPEN_FIND_MODE": None,
+        "MIOPEN_CACHE": "v0",
+    },
+    "S1": {
+        "MODEL": "int8",
+        "USE_INT8": "1",
+        "SGLANG_YUE2_INT8": "1",
+        "SGLANG_YUE2_INT8_FUSED_QUANT": "0",
+        "SGLANG_YUE2_INT8_QUANT_REF": "legacy",
+        **_NO_GRAPH,
+        "MIOPEN_FIND_MODE": None,
+        "MIOPEN_CACHE": "v0",
+    },
+    "S2": {
+        "MODEL": "int8",
+        "USE_INT8": "1",
+        "SGLANG_YUE2_INT8": "1",
+        "SGLANG_YUE2_INT8_FUSED_QUANT": "1",
+        "SGLANG_YUE2_INT8_QUANT_REF": None,
+        **_NO_GRAPH,
+        "MIOPEN_FIND_MODE": None,
+        "MIOPEN_CACHE": "v0",
+    },
+    "S3": {
+        "MODEL": "int8",
+        "USE_INT8": "1",
+        "SGLANG_YUE2_INT8": "1",
+        "SGLANG_YUE2_INT8_FUSED_QUANT": "1",
+        "SGLANG_YUE2_INT8_QUANT_REF": None,
+        **_GRAPH,
+        "MIOPEN_FIND_MODE": None,
+        "MIOPEN_CACHE": "v0",
+    },
+    "S4": {
+        "MODEL": "int8",
+        "USE_INT8": "1",
+        "SGLANG_YUE2_INT8": "1",
+        "SGLANG_YUE2_INT8_FUSED_QUANT": "1",
+        "SGLANG_YUE2_INT8_QUANT_REF": None,
+        **_GRAPH,
+        "MIOPEN_FIND_MODE": "FAST",
+        "MIOPEN_CACHE": "v1",
+    },
 }
 
 # Optional ablations of the S2 -> S3 step. They share the S3 switches except
@@ -115,16 +166,20 @@ PROBE_LABELS = {
     "S2g": "S2g：分步 INT8 + Graph（旧消融题）",
 }
 STAGE_ENV["S3a"] = {**STAGE_ENV["S3"], "SGLANG_YUE2_VELOCITY_GRAPH": "0"}
-STAGE_ENV["S2g"] = {**STAGE_ENV["S1"], **_GRAPH}   # step-by-step INT8 (S1 quantiser) + the S3 graphs
+STAGE_ENV["S2g"] = {**STAGE_ENV["S1"], **_GRAPH}  # step-by-step INT8 (S1 quantiser) + the S3 graphs
 
 # What each adjacent step is allowed to change. Anything else is a bug.
 EXPECTED_ADJACENT_DIFF = {
     ("S0", "S1"): {"MODEL", "USE_INT8", "SGLANG_YUE2_INT8"},
     ("S1", "S2"): {"SGLANG_YUE2_INT8_FUSED_QUANT", "SGLANG_YUE2_INT8_QUANT_REF"},
     ("S2", "S3"): {"SGLANG_YUE2_EAGER_DECODE", "SGLANG_YUE2_STEP_GRAPH", "SGLANG_YUE2_VELOCITY_GRAPH"},
-    ("S3", "S4"): {"MIOPEN_FIND_MODE", "MIOPEN_CACHE",
-                   # the two path-valued keys that realise MIOPEN_CACHE = v1
-                   "MIOPEN_USER_DB_PATH", "MIOPEN_CUSTOM_CACHE_DIR"},
+    ("S3", "S4"): {
+        "MIOPEN_FIND_MODE",
+        "MIOPEN_CACHE",
+        # the two path-valued keys that realise MIOPEN_CACHE = v1
+        "MIOPEN_USER_DB_PATH",
+        "MIOPEN_CUSTOM_CACHE_DIR",
+    },
 }
 
 
@@ -144,8 +199,7 @@ def miopen_cache_dir(cfg: LabConfig, stage: str) -> str:
     return str(cfg.cache_dir / f"miopen_{STAGE_ENV[stage]['MIOPEN_CACHE']}")
 
 
-def effective_env(cfg: LabConfig, stage: str, *, port: int, out_dir: str,
-                  python: str | None = None) -> dict[str, str]:
+def effective_env(cfg: LabConfig, stage: str, *, port: int, out_dir: str, python: str | None = None) -> dict[str, str]:
     """Full server environment for ``stage``.
 
     ``python`` is the interpreter of the validated ROCm environment; the caller
@@ -158,17 +212,19 @@ def effective_env(cfg: LabConfig, stage: str, *, port: int, out_dir: str,
     env = dict(COMMON_ENV)
     env.update(STAGE_ENV[stage])
     env["MODEL"] = model_dir(cfg, stage)
-    env.update({
-        "SGLANG_YUE2_BASE_MODEL": str(cfg.base_model),
-        "SGLANG_YUE2_VAE_DIR": str(cfg.vae_dir),
-        "PATH": f"{py.rsplit('/', 1)[0]}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-        "PYTHONPATH": f"{cfg.sglang_repo / 'python'}:{cfg.flash_float_repo}",
-        "FLASH_FLOAT_JIT_ROOT": str(cfg.flash_float_repo),
-        "SGLANG_YUE2_WORKER_IDENTITY_FILE": f"{out_dir}/worker_identity.json",
-        # Replay/capture counters of the research runtime (graph_audit.py).
-        "SGLANG_YUE2_GRAPH_AUDIT_LOG": f"{out_dir}/graph_events.jsonl",
-        "PORT": str(port),
-    })
+    env.update(
+        {
+            "SGLANG_YUE2_BASE_MODEL": str(cfg.base_model),
+            "SGLANG_YUE2_VAE_DIR": str(cfg.vae_dir),
+            "PATH": f"{py.rsplit('/', 1)[0]}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            "PYTHONPATH": f"{cfg.sglang_repo / 'python'}:{cfg.flash_float_repo}",
+            "FLASH_FLOAT_JIT_ROOT": str(cfg.flash_float_repo),
+            "SGLANG_YUE2_WORKER_IDENTITY_FILE": f"{out_dir}/worker_identity.json",
+            # Replay/capture counters of the research runtime (graph_audit.py).
+            "SGLANG_YUE2_GRAPH_AUDIT_LOG": f"{out_dir}/graph_events.jsonl",
+            "PORT": str(port),
+        }
+    )
     # Per-stage MIOpen caches (S0..S3 share the V0 policy, S4 uses the V1 policy).
     cache = miopen_cache_dir(cfg, stage)
     env["MIOPEN_USER_DB_PATH"] = f"{cache}/user_db"
@@ -215,15 +271,18 @@ def check_ladder(cfg: LabConfig) -> dict[str, dict[str, tuple]]:
         if unexpected or missing:
             raise LadderError(
                 f"{a}->{b} does not isolate one topic. unexpected={unexpected} missing={missing}; "
-                + "; ".join(describe_diff(a, b, diff)))
+                + "; ".join(describe_diff(a, b, diff))
+            )
         out[f"{a}->{b}"] = diff
     return out
 
 
 def probe_diffs(cfg: LabConfig) -> dict[str, list[str]]:
     """What each ablation changes relative to its parent stage (S3a vs S3, S2g vs S3)."""
-    return {"S3->S3a": describe_diff("S3", "S3a", ladder_diff(cfg, "S3", "S3a")),
-            "S3->S2g": describe_diff("S3", "S2g", ladder_diff(cfg, "S3", "S2g"))}
+    return {
+        "S3->S3a": describe_diff("S3", "S3a", ladder_diff(cfg, "S3", "S3a")),
+        "S3->S2g": describe_diff("S3", "S2g", ladder_diff(cfg, "S3", "S2g")),
+    }
 
 
 def stage_matrix_rows() -> list[list[str]]:
@@ -232,12 +291,16 @@ def stage_matrix_rows() -> list[list[str]]:
     rows = []
     for stage in STAGES:
         e = STAGE_ENV[stage]
-        rows.append([
-            stage,
-            "BF16 权重" if e["SGLANG_YUE2_INT8"] == "0" else "H128 INT8 ×165 层",
-            "关闭" if e["SGLANG_YUE2_INT8"] == "0" else ("融合 B0" if e["SGLANG_YUE2_INT8_FUSED_QUANT"] == "1" else "分步 R_legacy"),
-            "捕获+回放" if e["SGLANG_YUE2_EAGER_DECODE"] == "auto" else "关（会话内逐步 eager）",
-            "捕获+回放" if e["SGLANG_YUE2_VELOCITY_GRAPH"] == "1" else "关（SessionNAR eager）",
-            "V1 FAST + 生产缓存" if e["MIOPEN_FIND_MODE"] == "FAST" else "V0 默认 find",
-        ])
+        rows.append(
+            [
+                stage,
+                "BF16 权重" if e["SGLANG_YUE2_INT8"] == "0" else "H128 INT8 ×165 层",
+                "关闭"
+                if e["SGLANG_YUE2_INT8"] == "0"
+                else ("融合 B0" if e["SGLANG_YUE2_INT8_FUSED_QUANT"] == "1" else "分步 R_legacy"),
+                "捕获+回放" if e["SGLANG_YUE2_EAGER_DECODE"] == "auto" else "关（会话内逐步 eager）",
+                "捕获+回放" if e["SGLANG_YUE2_VELOCITY_GRAPH"] == "1" else "关（SessionNAR eager）",
+                "V1 FAST + 生产缓存" if e["MIOPEN_FIND_MODE"] == "FAST" else "V0 默认 find",
+            ]
+        )
     return [header] + rows

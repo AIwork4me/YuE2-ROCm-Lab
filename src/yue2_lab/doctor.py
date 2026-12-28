@@ -5,6 +5,7 @@ the manifest is measured or hashed on this host at this moment; file hashes
 are cached by (size, mtime) so repeat runs are cheap. The manifest contains
 private paths and stays outside the repository.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -16,7 +17,7 @@ import time
 from pathlib import Path
 
 from . import gpu, lockfile, stages
-from .config import LabConfig, REPO_ROOT
+from .config import REPO_ROOT, LabConfig
 from .prepare import RUNTIME_PINS
 
 ROCM_TENSOR_PROBE = r"""
@@ -83,7 +84,6 @@ def probe_gpu(cfg: LabConfig) -> dict:
     """Run the tensor probe in the validated ROCm interpreter (never a second GPU consumer)."""
     if gpu.other_gpu_processes():
         return {"skipped": "a lab generation process is running"}
-    env = dict(os.environ)
     cmd = f'source "{cfg.activate_script}" >/dev/null 2>&1 && exec "{cfg.python}" -'
     proc = subprocess.run(["bash", "-c", cmd], input=ROCM_TENSOR_PROBE, capture_output=True, text=True, timeout=300)
     line = next((ln for ln in proc.stdout.splitlines() if ln.startswith("{")), None)
@@ -95,8 +95,10 @@ def probe_gpu(cfg: LabConfig) -> dict:
 def windows_host() -> dict:
     out = {}
     try:
-        script = ("Get-CimInstance Win32_VideoController | Where-Object { $_.Name -match 'Radeon' } | "
-                  "Select-Object Name,DriverVersion | ConvertTo-Json -Compress")
+        script = (
+            "Get-CimInstance Win32_VideoController | Where-Object { $_.Name -match 'Radeon' } | "
+            "Select-Object Name,DriverVersion | ConvertTo-Json -Compress"
+        )
         raw = gpu._ps(["-Command", script], timeout=90)
         data = json.loads(raw) if raw.startswith(("{", "[")) else {}
         if isinstance(data, list):
@@ -118,21 +120,37 @@ def artifact_table(cfg: LabConfig, cache: dict) -> list[dict]:
             continue
         digest = sha256_cached(path, cache)
         want = expected.get(str(path))
-        rows.append({"role": role, "repo": repo, "revision": revision, "bytes": path.stat().st_size, "sha256": digest,
-                     "expected_sha256": want, "status": "unpinned" if want is None else ("match" if want == digest else "MISMATCH")})
+        rows.append(
+            {
+                "role": role,
+                "repo": repo,
+                "revision": revision,
+                "bytes": path.stat().st_size,
+                "sha256": digest,
+                "expected_sha256": want,
+                "status": "unpinned" if want is None else ("match" if want == digest else "MISMATCH"),
+            }
+        )
     return rows
 
 
 def evaluator_identity(cfg: LabConfig, cache: dict) -> dict:
     release = cfg.eval_root / "release.json"
-    out = {"eval_root_present": cfg.eval_root.is_dir(),
-           "metrics_python": (cfg.eval_root / ".venvs" / "metrics" / "bin" / "python").is_file(),
-           "eval_python": (cfg.eval_root / ".venvs" / "eval" / "bin" / "python").is_file(),
-           "ffmpeg": (cfg.eval_root / "bin" / "ffmpeg").is_file()}
+    out = {
+        "eval_root_present": cfg.eval_root.is_dir(),
+        "metrics_python": (cfg.eval_root / ".venvs" / "metrics" / "bin" / "python").is_file(),
+        "eval_python": (cfg.eval_root / ".venvs" / "eval" / "bin" / "python").is_file(),
+        "ffmpeg": (cfg.eval_root / "bin" / "ffmpeg").is_file(),
+    }
     if release.is_file():
         data = json.loads(release_text(release))
-        out.update({"release_sha256": sha256_cached(release, cache), "release": {k: v for k, v in data.items() if k != "code_files"},
-                    "code_files": len(data.get("code_files", {}))})
+        out.update(
+            {
+                "release_sha256": sha256_cached(release, cache),
+                "release": {k: v for k, v in data.items() if k != "code_files"},
+                "code_files": len(data.get("code_files", {})),
+            }
+        )
     assets = cfg.eval_root / "configs" / "assets.lock.json"
     if assets.is_file():
         out["assets_lock_sha256"] = sha256_cached(assets, cache)
@@ -167,33 +185,49 @@ def doctor(cfg: LabConfig) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     cache_path = out_dir / "sha_cache.json"
     cache = json.loads(cache_path.read_text()) if cache_path.is_file() else {}
-    manifest = {"schema": "yue2-lab-doctor/1", "generated_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                "config": cfg.redacted(), "package": _package_versions(cfg)}
+    manifest = {
+        "schema": "yue2-lab-doctor/1",
+        "generated_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "config": cfg.redacted(),
+        "package": _package_versions(cfg),
+    }
     mem = {}
     for line in Path("/proc/meminfo").read_text().splitlines()[:3]:
         k, v = line.split(":")
-        mem[k] = int(v.split()[0]) / 2 ** 20
+        mem[k] = int(v.split()[0]) / 2**20
     st = os.statvfs(cfg.private_dir)
-    manifest["host"] = {"platform": platform.platform(), "kernel": platform.release(), "python": platform.python_version(),
-                        "cpu_count": os.cpu_count(), "mem_total_gib": round(mem.get("MemTotal", 0), 2),
-                        "mem_available_gib": round(mem.get("MemAvailable", 0), 2),
-                        "disk_free_gib": round(st.f_bavail * st.f_frsize / 2 ** 30, 1),
-                        "windows": windows_host()}
+    manifest["host"] = {
+        "platform": platform.platform(),
+        "kernel": platform.release(),
+        "python": platform.python_version(),
+        "cpu_count": os.cpu_count(),
+        "mem_total_gib": round(mem.get("MemTotal", 0), 2),
+        "mem_available_gib": round(mem.get("MemAvailable", 0), 2),
+        "disk_free_gib": round(st.f_bavail * st.f_frsize / 2**30, 1),
+        "windows": windows_host(),
+    }
     manifest["gpu"] = probe_gpu(cfg)
     base = {} if gpu.other_gpu_processes() else gpu.idle_baseline(cfg, samples=5)
-    manifest["gpu"]["idle_baseline_gib"] = base.get("dedicated_gib")   # None while another process uses the GPU
+    manifest["gpu"]["idle_baseline_gib"] = base.get("dedicated_gib")  # None while another process uses the GPU
     if base.get("dedicated_gib") is not None:
         manifest["gpu"]["idle_threshold_gib"] = round(base["dedicated_gib"] + 0.5, 3)
     manifest["artifacts"] = artifact_table(cfg, cache)
     ident = cfg.private_dir / "runtime" / "runtime_identity.json"
     if ident.is_file():
         data = json.loads(ident.read_text())
-        manifest["runtime"] = {k: v for k, v in data.items() if k != "files"} | {"files_hashed": len(data.get("files", {}))}
+        manifest["runtime"] = {k: v for k, v in data.items() if k != "files"} | {
+            "files_hashed": len(data.get("files", {}))
+        }
     verify = cfg.u_src.parent / "UPSTREAM_VERIFY.json"
     if verify.is_file():
         data = json.loads(verify.read_text())
-        manifest["upstream"] = {"repo": data["repo"], "commit": data["commit"], "commit_date": data["commit_date"],
-                                "files_verified": len(data["files"]), "all_match": data["all_match"]}
+        manifest["upstream"] = {
+            "repo": data["repo"],
+            "commit": data["commit"],
+            "commit_date": data["commit_date"],
+            "files_verified": len(data["files"]),
+            "all_match": data["all_match"],
+        }
     manifest["evaluator"] = evaluator_identity(cfg, cache)
     manifest["old_queue"] = queue_state(cfg)
     manifest["pins"] = RUNTIME_PINS
@@ -214,13 +248,17 @@ def doctor(cfg: LabConfig) -> dict:
 
 
 def _package_versions(cfg: LabConfig) -> dict:
-    script = ("import importlib.metadata as m, json;"
-              "print(json.dumps({n: m.version(n) for n in ['torch','transformers','triton','sgl-kernel','flash_attn',"
-              "'soundfile','numpy','matplotlib','pandas','jupyterlab','ipykernel','nbclient','pytest'] "
-              "if any(d.metadata['Name'].lower()==n.lower() for d in m.distributions())}))")
+    script = (
+        "import importlib.metadata as m, json;"
+        "print(json.dumps({n: m.version(n) for n in ['torch','transformers','triton','sgl-kernel','flash_attn',"
+        "'soundfile','numpy','matplotlib','pandas','jupyterlab','ipykernel','nbclient','pytest'] "
+        "if any(d.metadata['Name'].lower()==n.lower() for d in m.distributions())}))"
+    )
     try:
         cmd = f'source "{cfg.activate_script}" >/dev/null 2>&1 && exec "{cfg.python}" -c {json.dumps(script)}'
-        return json.loads(subprocess.run(["bash", "-c", cmd], capture_output=True, text=True, timeout=120).stdout.strip() or "{}")
+        return json.loads(
+            subprocess.run(["bash", "-c", cmd], capture_output=True, text=True, timeout=120).stdout.strip() or "{}"
+        )
     except Exception:
         return {}
 
@@ -228,23 +266,35 @@ def _package_versions(cfg: LabConfig) -> dict:
 def summary(manifest: dict) -> str:
     g, h = manifest.get("gpu", {}), manifest["host"]
     lines = [
-        f"host   {h['platform']} | kernel {h['kernel']} | {h['cpu_count']} CPUs | RAM {h['mem_total_gib']:.1f} GiB "
-        f"(free {h['mem_available_gib']:.1f}) | disk free {h['disk_free_gib']:.0f} GiB",
-        f"gpu    {g.get('name')} {g.get('gcn')} | {g.get('compute_units')} CU | "
-        f"{(g.get('total_bytes') or 0)/2**30:.2f} GiB total, {(g.get('free_bytes') or 0)/2**30:.2f} free | "
-        f"torch {g.get('torch')} hip {g.get('hip')}",
-        f"probe  bf16 matmul finite={g.get('bf16_matmul_finite')} {g.get('bf16_tflops')} TFLOP/s | "
-        f"HIP graph capture+replay={g.get('hip_graph_capture_replay')}",
+        (
+            f"host   {h['platform']} | kernel {h['kernel']} | {h['cpu_count']} CPUs | RAM {h['mem_total_gib']:.1f} GiB "
+            f"(free {h['mem_available_gib']:.1f}) | disk free {h['disk_free_gib']:.0f} GiB"
+        ),
+        (
+            f"gpu    {g.get('name')} {g.get('gcn')} | {g.get('compute_units')} CU | "
+            f"{(g.get('total_bytes') or 0) / 2**30:.2f} GiB total, {(g.get('free_bytes') or 0) / 2**30:.2f} free | "
+            f"torch {g.get('torch')} hip {g.get('hip')}"
+        ),
+        (
+            f"probe  bf16 matmul finite={g.get('bf16_matmul_finite')} {g.get('bf16_tflops')} TFLOP/s | "
+            f"HIP graph capture+replay={g.get('hip_graph_capture_replay')}"
+        ),
         f"driver {h['windows'].get('gpu_driver')} | LiveKernelEvent 141 last 24 h: {h['windows'].get('live_kernel_event_141')}",
         f"idle   desktop baseline {g.get('idle_baseline_gib')} GiB -> idle threshold {g.get('idle_threshold_gib')} GiB",
     ]
     for r in manifest["artifacts"]:
-        lines.append(f"asset  {r['role']:28s} {r.get('bytes', 0)/2**20:9.1f} MiB  {r['status']:9s} {str(r.get('sha256', ''))[:16]}")
+        lines.append(
+            f"asset  {r['role']:28s} {r.get('bytes', 0) / 2**20:9.1f} MiB  {r['status']:9s} {str(r.get('sha256', ''))[:16]}"
+        )
     rt = manifest.get("runtime", {})
-    lines.append(f"runtime {rt.get('runtime_id')} | flash-float {str(rt.get('flash_float_head', ''))[:10]} clean={rt.get('flash_float_status_clean')} | "
-                 f"upstream {manifest.get('upstream', {}).get('commit', '?')[:10]} verified={manifest.get('upstream', {}).get('all_match')}")
-    lines.append(f"eval   {manifest.get('evaluator', {}).get('release', {}).get('evaluator_id', manifest.get('evaluator', {}).get('release'))} "
-                 f"| venvs {manifest['evaluator'].get('metrics_python')}/{manifest['evaluator'].get('eval_python')} | ffmpeg {manifest['evaluator'].get('ffmpeg')}")
+    lines.append(
+        f"runtime {rt.get('runtime_id')} | flash-float {str(rt.get('flash_float_head', ''))[:10]} clean={rt.get('flash_float_status_clean')} | "
+        f"upstream {manifest.get('upstream', {}).get('commit', '?')[:10]} verified={manifest.get('upstream', {}).get('all_match')}"
+    )
+    lines.append(
+        f"eval   {manifest.get('evaluator', {}).get('release', {}).get('evaluator_id', manifest.get('evaluator', {}).get('release'))} "
+        f"| venvs {manifest['evaluator'].get('metrics_python')}/{manifest['evaluator'].get('eval_python')} | ffmpeg {manifest['evaluator'].get('ffmpeg')}"
+    )
     lines.append("ladder " + " | ".join(f"{k}: {sorted(v)}" for k, v in manifest["ladder"].items()))
     lines.append("problems: " + (", ".join(manifest["problems"]) if manifest["problems"] else "none"))
     return "\n".join(lines)

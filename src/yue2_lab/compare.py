@@ -8,6 +8,7 @@ Quality metrics keep their own units and are never combined into one score.
 Charts show every raw point, the aggregate, the unit, the direction and the
 sample size; the RTF chart carries the 1.0 reference line.
 """
+
 from __future__ import annotations
 
 import csv
@@ -19,7 +20,7 @@ from . import ledger
 from .stages import ADJACENT_PAIRS, STAGE_LABELS, STAGES
 
 DELTA_PAIRS = (*ADJACENT_PAIRS, ("S0", "S4"))
-GIB = 2 ** 30
+GIB = 2**30
 
 
 def fmt(v, digits=2, sign=False):
@@ -37,19 +38,36 @@ def absolute_table(rows, stages=STAGES) -> list[dict]:
     out = []
     for stage in stages:
         s = ledger.summarize(rows, stage)
-        card = [r.get("card_peak_gib") for r in rows if r["stage"] == stage and r["status"] == "ok"
-                and r.get("card_peak_gib") is not None]
-        out.append({
-            "stage": stage, "label": STAGE_LABELS.get(stage, stage), "n": s["n"], "total": s["total"],
-            "peak_gib": s["peak_gib"], "peak_n": s["peak_gib_n"],
-            "card_peak_gib": max(card) if card else None,
-            "wall_s": s["wall_s"], "audio_s": s["audio_s"], "rtf": s["rtf"], "sec_per_min": s["sec_per_min"],
-            "first_request_s": s.get("first_request_s"), "first_request_n": s.get("first_request_n"),
-            "per_pct": s["per_pct"], "per_n": s["per_pct_n"],
-            "songbench": s["songbench"], "songbench_n": s["songbench_n"],
-            "muq_mulan": s["muq_mulan"], "muq_n": s["muq_mulan_n"],
-            "allmusiccaps": s["allmusiccaps"], "caps_n": s["allmusiccaps_n"],
-        })
+        card = [
+            r.get("card_peak_gib")
+            for r in rows
+            if r["stage"] == stage and r["status"] == "ok" and r.get("card_peak_gib") is not None
+        ]
+        out.append(
+            {
+                "stage": stage,
+                "label": STAGE_LABELS.get(stage, stage),
+                "n": s["n"],
+                "total": s["total"],
+                "peak_gib": s["peak_gib"],
+                "peak_n": s["peak_gib_n"],
+                "card_peak_gib": max(card) if card else None,
+                "wall_s": s["wall_s"],
+                "audio_s": s["audio_s"],
+                "rtf": s["rtf"],
+                "sec_per_min": s["sec_per_min"],
+                "first_request_s": s.get("first_request_s"),
+                "first_request_n": s.get("first_request_n"),
+                "per_pct": s["per_pct"],
+                "per_n": s["per_pct_n"],
+                "songbench": s["songbench"],
+                "songbench_n": s["songbench_n"],
+                "muq_mulan": s["muq_mulan"],
+                "muq_n": s["muq_mulan_n"],
+                "allmusiccaps": s["allmusiccaps"],
+                "caps_n": s["allmusiccaps_n"],
+            }
+        )
     return out
 
 
@@ -83,7 +101,8 @@ def common_subset(rows, stages=STAGES) -> tuple[list[dict], dict]:
         if r["status"] == "ok":
             continue
         excluded.setdefault(f"{r['case_id']} / seed {r['seed']}", []).append(
-            f"{r['stage']}: {r['status']}" + (f" ({r.get('reason')})" if r.get("reason") else ""))
+            f"{r['stage']}: {r['status']}" + (f" ({r.get('reason')})" if r.get("reason") else "")
+        )
     return scope, {"common": len(keys), "excluded": excluded}
 
 
@@ -107,11 +126,20 @@ def migration_table(u_rows, s_rows) -> dict:
 
     def agg(rs):
         t, d = sum(r["wall_s"] for r in rs), sum(r["audio_s"] for r in rs)
-        return {"n": len(rs), "wall_s": statistics.fmean(r["wall_s"] for r in rs),
-                "audio_s": statistics.fmean(r["audio_s"] for r in rs), "rtf": t / d,
-                "peak_gib": max(r["peak_gib"] for r in rs)}
-    return {"available": True, "U": agg(u), "S0": agg(s),
-            "note": "U and S0 are different implementations; this is a migration comparison, not an optimisation step."}
+        return {
+            "n": len(rs),
+            "wall_s": statistics.fmean(r["wall_s"] for r in rs),
+            "audio_s": statistics.fmean(r["audio_s"] for r in rs),
+            "rtf": t / d,
+            "peak_gib": max(r["peak_gib"] for r in rs),
+        }
+
+    return {
+        "available": True,
+        "U": agg(u),
+        "S0": agg(s),
+        "note": "U and S0 are different implementations; this is a migration comparison, not an optimisation step.",
+    }
 
 
 # ---- rendering -------------------------------------------------------------
@@ -120,44 +148,68 @@ def render_markdown(rows, u_rows=None, title="五级实测对照", planned: dict
     planned = planned or {}
     lines = [f"## {title}", ""]
     t1 = absolute_table(rows)
-    lines += ["### 表 1　各级绝对值（括号内为有效评分/测量数）", "",
-              "| 版本 | 成功/计划 | 峰值 GiB ↓ | 整卡峰值 GiB | 首轮 s | 等待 s ↓ | 歌长 s | 加权 RTF ↓ | 秒/分钟 ↓ | PER % ↓ | SongBench ↑ | MuQ-MuLan ↑ | AllMusicCaps ↑ |",
-              "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    lines += [
+        "### 表 1　各级绝对值（括号内为有效评分/测量数）",
+        "",
+        "| 版本 | 成功/计划 | 峰值 GiB ↓ | 整卡峰值 GiB | 首轮 s | 等待 s ↓ | 歌长 s | 加权 RTF ↓ | 秒/分钟 ↓ | PER % ↓ | SongBench ↑ | MuQ-MuLan ↑ | AllMusicCaps ↑ |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+    ]
     for d in t1:
-        lines.append(f"| {d['stage']} {d['label']} | {d['n']}/{planned.get(d['stage'], d['total'])} | {with_n(d['peak_gib'], d['peak_n'])} | "
-                     f"{fmt(d['card_peak_gib'])} | {fmt(d['first_request_s'])} | "
-                     f"{fmt(d['wall_s'])} | {fmt(d['audio_s'])} | {fmt(d['rtf'], 4)} | "
-                     f"{fmt(d['sec_per_min'], 1)} | {with_n(d['per_pct'], d['per_n'])} | {with_n(d['songbench'], d['songbench_n'])} | "
-                     f"{with_n(d['muq_mulan'], d['muq_n'])} | {with_n(d['allmusiccaps'], d['caps_n'])} |")
+        lines.append(
+            f"| {d['stage']} {d['label']} | {d['n']}/{planned.get(d['stage'], d['total'])} | {with_n(d['peak_gib'], d['peak_n'])} | "
+            f"{fmt(d['card_peak_gib'])} | {fmt(d['first_request_s'])} | "
+            f"{fmt(d['wall_s'])} | {fmt(d['audio_s'])} | {fmt(d['rtf'], 4)} | "
+            f"{fmt(d['sec_per_min'], 1)} | {with_n(d['per_pct'], d['per_n'])} | {with_n(d['songbench'], d['songbench_n'])} | "
+            f"{with_n(d['muq_mulan'], d['muq_n'])} | {with_n(d['allmusiccaps'], d['caps_n'])} |"
+        )
     bad = non_ok_counts(rows)
     if bad:
         lines += ["", "未纳入均值的记录：" + "；".join(f"{k}: {v}" for k, v in bad.items())]
-    lines += ["", "### 表 2　相邻差值与 S0 → S4（同一请求、同一 seed 的交集）", "",
-              "| 对照 | 配对数 | 省 GiB | 每次省 s | 耗时比 | RTF 比 | 每分钟省 s | Δ歌长 s | ΔPER 百分点 | ΔSongBench | ΔMuQ-MuLan | ΔAllMusicCaps |",
-              "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    lines += [
+        "",
+        "### 表 2　相邻差值与 S0 → S4（同一请求、同一 seed 的交集）",
+        "",
+        "| 对照 | 配对数 | 省 GiB | 每次省 s | 耗时比 | RTF 比 | 每分钟省 s | Δ歌长 s | ΔPER 百分点 | ΔSongBench | ΔMuQ-MuLan | ΔAllMusicCaps |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|",
+    ]
     for d in delta_table(rows):
-        lines.append(f"| {d['pair']} | {d['n']} | {fmt(d['mem_saved_gib'], 3, True)} ({d['mem_saved_gib_n']}) | "
-                     f"{fmt(d['saved_s'], 2, True)} | {fmt(d['speedup'], 3)} | {fmt(d['rtf_ratio'], 3)} | "
-                     f"{fmt(d['saved_per_min'], 2, True)} | {fmt(d['audio_delta_s'], 1, True)} | "
-                     f"{fmt(d['per_delta_pp'], 2, True)} ({d['per_delta_pp_n']}) | {fmt(d['songbench_delta'], 4, True)} ({d['songbench_delta_n']}) | "
-                     f"{fmt(d['muq_delta'], 4, True)} ({d['muq_delta_n']}) | {fmt(d['caps_delta'], 4, True)} ({d['caps_delta_n']}) |")
+        lines.append(
+            f"| {d['pair']} | {d['n']} | {fmt(d['mem_saved_gib'], 3, True)} ({d['mem_saved_gib_n']}) | "
+            f"{fmt(d['saved_s'], 2, True)} | {fmt(d['speedup'], 3)} | {fmt(d['rtf_ratio'], 3)} | "
+            f"{fmt(d['saved_per_min'], 2, True)} | {fmt(d['audio_delta_s'], 1, True)} | "
+            f"{fmt(d['per_delta_pp'], 2, True)} ({d['per_delta_pp_n']}) | {fmt(d['songbench_delta'], 4, True)} ({d['songbench_delta_n']}) | "
+            f"{fmt(d['muq_delta'], 4, True)} ({d['muq_delta_n']}) | {fmt(d['caps_delta'], 4, True)} ({d['caps_delta_n']}) |"
+        )
     scope, info = common_subset(rows)
-    lines += ["", f"### 表 3　五级全部成功的同一批样本（{info['common']} 个请求）", "",
-              "| 版本 | n | 峰值 GiB ↓ | 等待 s ↓ | 歌长 s | 加权 RTF ↓ | 秒/分钟 ↓ | PER % ↓ | SongBench ↑ |",
-              "|---|---|---|---|---|---|---|---|---|"]
+    lines += [
+        "",
+        f"### 表 3　五级全部成功的同一批样本（{info['common']} 个请求）",
+        "",
+        "| 版本 | n | 峰值 GiB ↓ | 等待 s ↓ | 歌长 s | 加权 RTF ↓ | 秒/分钟 ↓ | PER % ↓ | SongBench ↑ |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
     for d in absolute_table(scope):
-        lines.append(f"| {d['stage']} | {d['n']} | {fmt(d['peak_gib'])} | {fmt(d['wall_s'])} | {fmt(d['audio_s'])} | "
-                     f"{fmt(d['rtf'], 4)} | {fmt(d['sec_per_min'], 1)} | {with_n(d['per_pct'], d['per_n'])} | {with_n(d['songbench'], d['songbench_n'])} |")
+        lines.append(
+            f"| {d['stage']} | {d['n']} | {fmt(d['peak_gib'])} | {fmt(d['wall_s'])} | {fmt(d['audio_s'])} | "
+            f"{fmt(d['rtf'], 4)} | {fmt(d['sec_per_min'], 1)} | {with_n(d['per_pct'], d['per_n'])} | {with_n(d['songbench'], d['songbench_n'])} |"
+        )
     if info["excluded"]:
         lines += ["", "排除原因：" + "；".join(f"{k} → {', '.join(v)}" for k, v in info["excluded"].items())]
     if u_rows:
         m = migration_table(u_rows, rows)
         if m.get("available"):
-            lines += ["", "### 实现迁移对照（U 官方上游流水线 → S0 同框架 BF16，另表，不计入优化收益）", "",
-                      "| 版本 | n | 等待 s | 歌长 s | 加权 RTF | 峰值 GiB |", "|---|---|---|---|---|---|"]
+            lines += [
+                "",
+                "### 实现迁移对照（U 官方上游流水线 → S0 同框架 BF16，另表，不计入优化收益）",
+                "",
+                "| 版本 | n | 等待 s | 歌长 s | 加权 RTF | 峰值 GiB |",
+                "|---|---|---|---|---|---|",
+            ]
             for name in ("U", "S0"):
                 d = m[name]
-                lines.append(f"| {name} | {d['n']} | {fmt(d['wall_s'])} | {fmt(d['audio_s'])} | {fmt(d['rtf'], 4)} | {fmt(d['peak_gib'])} |")
+                lines.append(
+                    f"| {name} | {d['n']} | {fmt(d['wall_s'])} | {fmt(d['audio_s'])} | {fmt(d['rtf'], 4)} | {fmt(d['peak_gib'])} |"
+                )
     return "\n".join(lines) + "\n"
 
 
@@ -173,9 +225,10 @@ def write_tables(cfg, suite: str, rows, u_rows=None, out_dir: Path | None = None
                 w = csv.DictWriter(fh, fieldnames=keys, extrasaction="ignore")
                 w.writeheader()
                 w.writerows(data)
+
     tables = {"absolute": absolute_table(rows), "delta": delta_table(rows)}
     scope, info = common_subset(rows)
-    tables["common"] = {"info": {k: v for k, v in info.items()}, "rows": absolute_table(scope)}
+    tables["common"] = {"info": dict(info), "rows": absolute_table(scope)}
     tables["non_ok"] = non_ok_counts(rows)
     tables["migration"] = migration_table(u_rows, rows) if u_rows else {"available": False}
     dump("absolute", tables["absolute"])
@@ -202,8 +255,10 @@ def planned_counts(cfg, suite: str) -> dict:
 def charts(rows, out_dir: Path, u_rows=None, prefix="") -> list[Path]:
     """One PNG per quantity; raw points, aggregate, unit, direction, sample size."""
     import matplotlib
+
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+
     out_dir.mkdir(parents=True, exist_ok=True)
     # Chart text is English on purpose: the public PNGs must render identically on a machine
     # without a CJK font. Captions in the report are Chinese.
@@ -222,7 +277,7 @@ def charts(rows, out_dir: Path, u_rows=None, prefix="") -> list[Path]:
         ("allmusiccaps", "AllMusicCaps cosine (higher is better)", "mean", 4),
     ]
     paths = []
-    for field, title, agg, digits in specs:
+    for field, title, agg, _digits in specs:
         fig, ax = plt.subplots(figsize=(5.2, 3.4), dpi=130)
         xs, means, ns = [], [], []
         for i, stage in enumerate(STAGES):
@@ -239,12 +294,26 @@ def charts(rows, out_dir: Path, u_rows=None, prefix="") -> list[Path]:
                     vals.append(float(v))
             if vals:
                 jitter = [i + 0.12 * ((k % 3) - 1) for k in range(len(vals))]
-                ax.scatter(jitter, vals, s=22, color="#a24826" if stage == "S0" else "#06736e", zorder=3,
-                           label="single run" if not xs else None)
+                ax.scatter(
+                    jitter,
+                    vals,
+                    s=22,
+                    color="#a24826" if stage == "S0" else "#06736e",
+                    zorder=3,
+                    label="single run" if not xs else None,
+                )
                 summary = max(vals) if agg == "max" else statistics.fmean(vals)
-                ax.plot([i - 0.28, i + 0.28], [summary, summary], color="#173a48", lw=2, zorder=4,
-                        label=("max" if agg == "max" else "mean") if not xs else None)
-                xs.append(i); means.append(summary); ns.append(len(vals))
+                ax.plot(
+                    [i - 0.28, i + 0.28],
+                    [summary, summary],
+                    color="#173a48",
+                    lw=2,
+                    zorder=4,
+                    label=("max" if agg == "max" else "mean") if not xs else None,
+                )
+                xs.append(i)
+                means.append(summary)
+                ns.append(len(vals))
             else:
                 ns.append(0)
         if field == "rtf":

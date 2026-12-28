@@ -9,6 +9,7 @@ the originals stay in the receipts. Ratings are kept in the browser until the
 listener exports them as JSON; ``collect`` then summarises them. Without an
 export the listening column stays "待试听".
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -21,7 +22,7 @@ from pathlib import Path
 from . import ledger
 from .config import LabConfig
 from .runner import sha256_file
-from .stages import ADJACENT_PAIRS, STAGE_LABELS
+from .stages import ADJACENT_PAIRS
 
 PAIRS = (*ADJACENT_PAIRS, ("S0", "S4"))
 QUESTIONS = [("lyrics", "歌词清楚度"), ("melody", "旋律连贯"), ("timbre", "音色"), ("backing", "伴奏与杂音")]
@@ -57,8 +58,14 @@ def build(cfg: LabConfig, suite: str) -> dict:
                 files[label] = {"file": f"audio/{dst.name}", "seconds": by_stage[stage]["audio_s"]}
             if not files:
                 continue
-            mapping[pair_id] = {"A": order[0], "B": order[1], "case_id": case_id, "seed": seed, "repeat": repeat,
-                                "jobs": {s: by_stage[s]["job_id"] for s in (a, b)}}
+            mapping[pair_id] = {
+                "A": order[0],
+                "B": order[1],
+                "case_id": case_id,
+                "seed": seed,
+                "repeat": repeat,
+                "jobs": {s: by_stage[s]["job_id"] for s in (a, b)},
+            }
             cards.append({"id": pair_id, "case": case_id, "seed": seed, "files": files})
     (out / "mapping.private.json").write_text(json.dumps(mapping, indent=2))
     (out / "index.html").write_text(_page(suite, cards), encoding="utf-8")
@@ -68,7 +75,11 @@ def build(cfg: LabConfig, suite: str) -> dict:
 def collect(cfg: LabConfig, suite: str, ratings_path: Path | None = None) -> dict:
     """Summarise an exported ratings file: wins per step, or 'pending' without one."""
     path = ratings_path or cfg.listening_dir / suite / "listening_results.json"
-    mapping = json.loads((cfg.listening_dir / suite / "mapping.private.json").read_text()) if (cfg.listening_dir / suite / "mapping.private.json").exists() else {}
+    mapping = (
+        json.loads((cfg.listening_dir / suite / "mapping.private.json").read_text())
+        if (cfg.listening_dir / suite / "mapping.private.json").exists()
+        else {}
+    )
     if not path or not Path(path).is_file():
         return {"status": "待试听", "rated": 0, "pairs": len(mapping)}
     data = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -77,10 +88,16 @@ def collect(cfg: LabConfig, suite: str, ratings_path: Path | None = None) -> dic
         m = mapping.get(pair_id)
         if not m or not rating.get("answers"):
             continue
-        step = "+".join(sorted(m.values() if False else [m["A"], m["B"]], key=lambda s: ("S0", "S1", "S2", "S3", "S4").index(s)))
+        step = "+".join(
+            sorted(m.values() if False else [m["A"], m["B"]], key=lambda s: ("S0", "S1", "S2", "S3", "S4").index(s))
+        )
         block = out.setdefault(step, {"pairs": 0, "new_better": 0, "old_better": 0, "same": 0, "unsure": 0})
         block["pairs"] += 1
-        newer = "S4" if "S4" in (m["A"], m["B"]) and step == "S0+S4" else max((m["A"], m["B"]), key=lambda s: ("S0", "S1", "S2", "S3", "S4").index(s))
+        newer = (
+            "S4"
+            if "S4" in (m["A"], m["B"]) and step == "S0+S4"
+            else max((m["A"], m["B"]), key=lambda s: ("S0", "S1", "S2", "S3", "S4").index(s))
+        )
         older = min((m["A"], m["B"]), key=lambda s: ("S0", "S1", "S2", "S3", "S4").index(s))
         side = rating["answers"].get("overall")
         chosen = m.get(side.upper()) if side in ("left", "right") else None
@@ -92,24 +109,42 @@ def collect(cfg: LabConfig, suite: str, ratings_path: Path | None = None) -> dic
             block["same"] += 1
         else:
             block["unsure"] += 1
-    return {"status": "已听评" if out else "待试听", "rated": sum(b["pairs"] for b in out.values()),
-            "pairs": len(mapping), "by_step": out}
+    return {
+        "status": "已听评" if out else "待试听",
+        "rated": sum(b["pairs"] for b in out.values()),
+        "pairs": len(mapping),
+        "by_step": out,
+    }
+
+
+def _side(label: str, f: dict) -> str:
+    """One player column: the whole track plus jump buttons for the aligned segments."""
+    file_arg = html.escape(json.dumps(f["file"]))
+    buttons = "".join(
+        f'<button data-start="{s}" data-end="{e}" onclick="seg(this,{s},{e},{file_arg})">{name}</button>'
+        for name, s, e in _segments(f["seconds"])
+    )
+    return (
+        f'<div class="side"><b>{label}</b><audio controls preload="metadata" src="{html.escape(f["file"])}"></audio>'
+        f'<div class="segs">{buttons}</div></div>'
+    )
 
 
 def _page(suite: str, cards: list[dict]) -> str:
     questions = "".join(
         f'<label>{html.escape(q)}<select data-q="{qid}"><option value="">—</option>'
-        + "".join(f'<option value="{v}">{html.escape(t)}</option>' for v, t in CHOICES) + "</select></label>"
-        for qid, q in [*QUESTIONS, ("overall", "整体更喜欢")])
+        + "".join(f'<option value="{v}">{html.escape(t)}</option>' for v, t in CHOICES)
+        + "</select></label>"
+        for qid, q in [*QUESTIONS, ("overall", "整体更喜欢")]
+    )
     card_html = ""
     for c in cards:
-        players = "".join(
-            f'<div class="side"><b>{label}</b><audio controls preload="metadata" src="{html.escape(f["file"])}"></audio>'
-            f'<div class="segs">{"".join(f"<button data-start=\"{s}\" data-end=\"{e}\" onclick=\"seg(this,{s},{e},{html.escape(json.dumps(f["file"]))})\">{name}</button>" for name, s, e in _segments(f["seconds"]))}</div></div>'
-            for label, f in c["files"].items())
-        card_html += (f'<section class="card" data-pair="{html.escape(c["id"])}"><h3>{html.escape(c["case"])} · seed {c["seed"]}</h3>'
-                      f'<div class="players">{players}</div><div class="form">{questions}'
-                      '<button onclick="reveal(this)">揭示版本</button><span class="verdict"></span></div></section>')
+        players = "".join(_side(label, f) for label, f in c["files"].items())
+        card_html += (
+            f'<section class="card" data-pair="{html.escape(c["id"])}"><h3>{html.escape(c["case"])} · seed {c["seed"]}</h3>'
+            f'<div class="players">{players}</div><div class="form">{questions}'
+            '<button onclick="reveal(this)">揭示版本</button><span class="verdict"></span></div></section>'
+        )
     return f"""<!doctype html><html lang="zh"><head><meta charset="utf-8"><title>YuE2-ROCm-Lab 盲听 · {html.escape(suite)}</title>
 <style>body{{font:15px system-ui;color:#173a48;background:#fcfbf6;margin:24px}}h1{{font-size:20px}}
 .card{{border:1px solid #cdd9d8;border-radius:9px;padding:14px 16px;margin:14px 0}}.players{{display:grid;grid-template-columns:1fr 1fr;gap:18px}}

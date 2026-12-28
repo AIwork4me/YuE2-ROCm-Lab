@@ -6,6 +6,7 @@ starts the worker twice — once with ``MIOPEN_FIND_MODE`` unset and the V0 cach
 compares the waveforms numerically. Loading and tiling follow the server stage
 exactly (same class, same ``decode_tiled`` call, core 1024 / halo 16, FP32).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -25,6 +26,7 @@ def compare(a_path: str, b_path: str) -> int:
 
     import numpy as np
     import soundfile as sf
+
     a, sr_a = sf.read(a_path, dtype="float64", always_2d=True)
     b, sr_b = sf.read(b_path, dtype="float64", always_2d=True)
     n = min(len(a), len(b))
@@ -33,12 +35,16 @@ def compare(a_path: str, b_path: str) -> int:
         return 0
     diff = a - b
     energy = float(np.sum(b * b))
-    out = {"samples": int(n), "sample_rate": int(sr_a),
-           "bit_identical_float32": bool(np.array_equal(a.astype(np.float32), b.astype(np.float32))),
-           "max_abs_diff": float(np.abs(diff).max()), "mean_abs_diff": float(np.abs(diff).mean()),
-           "rel_l2": float(np.sqrt(np.sum(diff * diff) / energy)) if energy else None,
-           "snr_db": float(10 * np.log10(energy / np.sum(diff * diff))) if np.sum(diff * diff) > 0 and energy else None,
-           "rms_b": float(np.sqrt(energy / max(n * b.shape[1], 1)))}
+    out = {
+        "samples": int(n),
+        "sample_rate": int(sr_a),
+        "bit_identical_float32": bool(np.array_equal(a.astype(np.float32), b.astype(np.float32))),
+        "max_abs_diff": float(np.abs(diff).max()),
+        "mean_abs_diff": float(np.abs(diff).mean()),
+        "rel_l2": float(np.sqrt(np.sum(diff * diff) / energy)) if energy else None,
+        "snr_db": float(10 * np.log10(energy / np.sum(diff * diff))) if np.sum(diff * diff) > 0 and energy else None,
+        "rms_b": float(np.sqrt(energy / max(n * b.shape[1], 1))),
+    }
     print("COMPARE " + _json.dumps(out))
     print(_json.dumps(out))
     return 0
@@ -57,11 +63,16 @@ def main() -> int:
     args = ap.parse_args()
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    receipt = {"schema": "yue2-lab-vae-pair/1", "status": "failed", "reason": None,
-               "miopen_find_mode": os.environ.get("MIOPEN_FIND_MODE"),
-               "miopen_user_db": os.environ.get("MIOPEN_USER_DB_PATH"),
-               "miopen_custom": os.environ.get("MIOPEN_CUSTOM_CACHE_DIR"),
-               "core": args.core, "halo": args.halo}
+    receipt = {
+        "schema": "yue2-lab-vae-pair/1",
+        "status": "failed",
+        "reason": None,
+        "miopen_find_mode": os.environ.get("MIOPEN_FIND_MODE"),
+        "miopen_user_db": os.environ.get("MIOPEN_USER_DB_PATH"),
+        "miopen_custom": os.environ.get("MIOPEN_CUSTOM_CACHE_DIR"),
+        "core": args.core,
+        "halo": args.halo,
+    }
     try:
         import numpy as np
         import soundfile as sf
@@ -91,19 +102,18 @@ def main() -> int:
         torch.cuda.reset_peak_memory_stats()
         reps = []
         audio = None
-        for i in range(args.reps):
+        for _ in range(args.reps):
             torch.cuda.synchronize()
             t = time.perf_counter()
             with torch.inference_mode():
-                audio = vae.decode_tiled(latent, core_frames=args.core, halo_frames=args.halo,
-                                         output_device="cpu")
+                audio = vae.decode_tiled(latent, core_frames=args.core, halo_frames=args.halo, output_device="cpu")
             torch.cuda.synchronize()
             reps.append(round(time.perf_counter() - t, 4))
         a = audio.detach().float().cpu()
         if a.ndim == 3:
             a = a[0]
         stereo = a.T.contiguous().numpy()  # [samples, 2]
-        receipt["peak_reserved_gib"] = torch.cuda.max_memory_reserved() / 2 ** 30
+        receipt["peak_reserved_gib"] = torch.cuda.max_memory_reserved() / 2**30
         receipt["decode_seconds"] = reps
         receipt["first_decode_s"] = reps[0]
         receipt["steady_decode_s"] = (sum(reps[1:]) / len(reps[1:])) if len(reps) > 1 else None
@@ -114,15 +124,21 @@ def main() -> int:
         sf.write(str(flac), np.clip(stereo, -1.0, 1.0), SAMPLE_RATE, subtype="PCM_24")
         pcm, sr = sf.read(str(flac), dtype="int32", always_2d=True)
         receipt["pcm24_sha256"] = hashlib.sha256(pcm.tobytes()).hexdigest()
-        receipt["pcm24_sha256_note"] = "sha256 over the int32 PCM24 read-back (24-bit left-aligned), used for bit identity"
+        receipt["pcm24_sha256_note"] = (
+            "sha256 over the int32 PCM24 read-back (24-bit left-aligned), used for bit identity"
+        )
         receipt["flac_sha256"] = hashlib.sha256(flac.read_bytes()).hexdigest()
         receipt["max_abs"] = float(np.abs(stereo).max())
         receipt["status"] = "ok"
         (out / "receipt.json").write_text(json.dumps(receipt, indent=2))
-        print("VAE_PAIR " + json.dumps({k: receipt[k] for k in ("status", "decode_seconds", "audio_s", "miopen_find_mode")}))
+        print(
+            "VAE_PAIR "
+            + json.dumps({k: receipt[k] for k in ("status", "decode_seconds", "audio_s", "miopen_find_mode")})
+        )
         return 0
     except Exception as exc:
         import traceback
+
         receipt["reason"] = f"{type(exc).__name__}: {exc}"[:500]
         receipt["traceback"] = traceback.format_exc()[-2500:]
         (out / "receipt.json").write_text(json.dumps(receipt, indent=2))

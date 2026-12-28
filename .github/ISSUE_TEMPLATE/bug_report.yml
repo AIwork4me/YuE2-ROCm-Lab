@@ -1,0 +1,58 @@
+name: Bug report　问题报告
+description: Something measures, verifies or renders wrongly　测量、核验或显示出了问题
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. The project's value is that every number has a source —
+        a report that lets us reproduce the record is worth more than ten that do not.
+        谢谢反馈。请尽量附上能复现的记录（suite、job_id、回执里的字段），我们靠它定位。
+
+  - type: input
+    id: what
+    attributes:
+      label: What happened　发生了什么
+      description: What did you expect, and what did you get instead?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area　环节
+      options:
+        - runner / verifier (S0–S4, U)
+        - ledger / compare / report tables
+        - scoring (PER, SongBench, MuQ-MuLan, AllMusicCaps)
+        - listening page
+        - notebooks
+        - export / privacy scan
+        - doctor / prepare / lock
+        - documentation
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to reproduce　如何复现
+      description: Commands, the preset/suite, and the job id if you have it. Do **not** paste lyrics, audio paths under your home directory, tokens or receipts verbatim — `status`, `reason`, stage seconds and counters are enough.
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment　环境
+      description: GPU (model, VRAM), ROCm / PyTorch versions, WSL2 or Linux, driver, the output of `python -m yue2_lab doctor` if it runs.
+      render: text
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks　确认
+      options:
+        - label: I ran `python -m pytest -q` and it passes (or I am reporting that it fails).
+        - label: This is not a question about obtaining model weights or accepting their license.

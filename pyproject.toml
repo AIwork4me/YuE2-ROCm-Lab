@@ -1,24 +1,47 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "yue2-rocm-lab"
 version = "0.1.0"
-description = "Step-by-step optimisation lab for YuE2 on one AMD Radeon RX 7900 XTX (ROCm 10.1, WSL2)"
+description = "Step-by-step ROCm/HIP optimisation lab for the real YuE2 song generator on one AMD Radeon RX 7900 XTX: BF16, INT8, fused HIP kernels, HIP Graph, VAE"
 readme = "README.md"
-requires-python = ">=3.10"
-license = { text = "Apache-2.0" }
+requires-python = ">=3.11"   # tomllib; the validated environment is 3.12
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "YuE2-ROCm-Lab contributors" }]
+keywords = ["rocm", "hip", "amd", "radeon", "yue2", "int8", "hip-graph", "miopen", "teaching", "benchmark"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Education",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Education",
+    "Operating System :: POSIX :: Linux",
+]
 # The ledger, the stage matrix, the planner and the comparison tables need only the
 # standard library, so the analysis half runs anywhere (CI, CPU-only machines).
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/AIwork4me/YuE2-ROCm-Lab"
+Repository = "https://github.com/AIwork4me/YuE2-ROCm-Lab"
+Issues = "https://github.com/AIwork4me/YuE2-ROCm-Lab/issues"
+Changelog = "https://github.com/AIwork4me/YuE2-ROCm-Lab/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 # Audio checks, charts and the notebook runtime. On the lab host all of these are
 # already present in the validated ROCm virtual environment; nothing is installed
 # into that environment by this project.
 lab = ["matplotlib>=3.8", "numpy>=1.24", "soundfile>=0.12", "psutil>=5.9"]
-dev = ["pytest>=8", "nbformat", "nbclient", "ipykernel", "jupyterlab>=4"]
+# What CI and contributors need for the test-suite (CPU only).
+dev = ["pytest>=8", "nbformat", "nbclient", "ipykernel", "ruff"]
+notebooks = ["jupyterlab>=4", "matplotlib>=3.8", "numpy>=1.24", "soundfile>=0.12", "psutil>=5.9"]
 
 [project.scripts]
 yue2-lab = "yue2_lab.cli:main"
@@ -30,3 +53,19 @@ where = ["src"]
 testpaths = ["tests"]
 pythonpath = ["src"]
 addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["notebooks", "configs"]
+
+[tool.ruff.lint]
+# pyflakes + the pycodestyle error subset, import order, bugbear, pyupgrade, comprehensions, string concatenation
+select = ["E4", "E7", "E9", "F", "I", "B", "UP", "C4", "ISC"]
+ignore = [
+    "C408",   # dict(...) is used on purpose for the plan presets
+    "B905",   # zip() pairs of deliberately different lengths
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["yue2_lab"]

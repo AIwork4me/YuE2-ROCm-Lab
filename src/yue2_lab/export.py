@@ -7,6 +7,7 @@ of integers that look like token IDs, absolute private paths, credentials,
 and the names of the task/collector documents. The scan report lists counts
 only (never the matched text).
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -17,22 +18,60 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from .config import LabConfig, REPO_ROOT
+from .config import REPO_ROOT, LabConfig
 
-WHITELIST_DIRS = ("src", "scripts", "configs", "tests", "notebooks", "docs", "videos")
-WHITELIST_FILES = ("README.md", "README_EN.md", "LICENSE", "CITATION.cff", "THIRD_PARTY_NOTICES.md",
-                   "CONTRIBUTING.md", "pyproject.toml", "requirements.lock", "artifacts.lock",
-                   "runtime_map.md", "lab.example.toml", ".gitignore")
+WHITELIST_DIRS = ("src", "scripts", "configs", "tests", "notebooks", "docs", "videos", ".github")
+WHITELIST_FILES = (
+    "README.md",
+    "README_EN.md",
+    "LICENSE",
+    "CITATION.cff",
+    "THIRD_PARTY_NOTICES.md",
+    "CONTRIBUTING.md",
+    "CODE_OF_CONDUCT.md",
+    "SECURITY.md",
+    "CHANGELOG.md",
+    "pyproject.toml",
+    "requirements.lock",
+    "artifacts.lock",
+    "runtime_map.md",
+    "lab.example.toml",
+    ".gitignore",
+    ".gitattributes",
+)
 SKIP_SUFFIX = (".pyc", ".ipynb_checkpoints", ".wav", ".flac", ".mp3", ".npy", ".npz", ".zip")
 SKIP_NAMES = ("__pycache__", ".ipynb_checkpoints", ".pytest_cache")
-TEXT_SUFFIX = (".py", ".md", ".toml", ".txt", ".lock", ".json", ".cff", ".ipynb", ".cfg", ".ini", ".yml", ".yaml", ".sh", ".ps1")
+TEXT_SUFFIX = (
+    ".py",
+    ".md",
+    ".toml",
+    ".txt",
+    ".lock",
+    ".json",
+    ".cff",
+    ".ipynb",
+    ".cfg",
+    ".ini",
+    ".yml",
+    ".yaml",
+    ".sh",
+    ".ps1",
+)
 
-SECRET_PATTERNS = [re.compile(r"hf_[A-Za-z0-9]{20,}"), re.compile(r"sk-[A-Za-z0-9]{20,}"),
-                   re.compile(r"gh[pousr]_[A-Za-z0-9]{30,}"), re.compile(r"AKIA[0-9A-Z]{16}")]
+SECRET_PATTERNS = [
+    re.compile(r"hf_[A-Za-z0-9]{20,}"),
+    re.compile(r"sk-[A-Za-z0-9]{20,}"),
+    re.compile(r"gh[pousr]_[A-Za-z0-9]{30,}"),
+    re.compile(r"AKIA[0-9A-Z]{16}"),
+]
 # Private user directories only; the shared scratch location ``Users\Public`` is not private.
 # Assembled from pieces so this file does not trip its own scan.
-PRIVATE_PATH_PATTERNS = [re.compile(r"/home/[A-Za-z0-9_]+/"), re.compile("/mnt/c/" + r"Users/(?!Public)"),
-                         re.compile(r"[A-Za-z]:\\Users\\(?!Public)"), re.compile("\\\\\\" + "wsl")]
+PRIVATE_PATH_PATTERNS = [
+    re.compile(r"/home/[A-Za-z0-9_]+/"),
+    re.compile("/mnt/c/" + r"Users/(?!Public)"),
+    re.compile(r"[A-Za-z]:\\Users\\(?!Public)"),
+    re.compile("\\\\\\" + "wsl"),
+]
 TASK_DOCUMENTS = ("Codex", "MISSION-YuE2", "FINAL_CLOSEOUT", "LOCAL_ONLY", "HANDOFF")
 TOKEN_RUN = re.compile(r"\d{4,6}(?:,\s*\d{4,6}){15,}")
 
@@ -57,6 +96,7 @@ def private_lines(cfg: LabConfig | None) -> list[str]:
 
 def strip_notebook(path: Path) -> dict:
     import nbformat
+
     nb = nbformat.read(str(path), as_version=4)
     for cell in nb.cells:
         if cell.cell_type == "code":
@@ -77,7 +117,11 @@ def scan_text(name: str, text: str, secrets: list[str]) -> list[str]:
             break
     if TOKEN_RUN.search(text):
         hits.append("long integer run (token ids?)")
-    if name.endswith((".md", ".ipynb")) and any(d in text for d in TASK_DOCUMENTS) and not name.startswith("THIRD_PARTY"):
+    if (
+        name.endswith((".md", ".ipynb"))
+        and any(d in text for d in TASK_DOCUMENTS)
+        and not name.startswith("THIRD_PARTY")
+    ):
         hits.append("task/collector document reference")
     return hits
 
@@ -102,6 +146,7 @@ def export(cfg: LabConfig | None = None, out_dir: Path | None = None, version: s
             dst.parent.mkdir(parents=True, exist_ok=True)
             if src.suffix == ".ipynb":
                 import nbformat
+
                 nbformat.write(strip_notebook(src), str(dst))
                 report["notebooks_stripped"] += 1
             else:
@@ -125,8 +170,14 @@ def export(cfg: LabConfig | None = None, out_dir: Path | None = None, version: s
         for path in sorted(root.rglob("*")):
             if path.is_file():
                 zf.write(path, str(Path("YuE2-ROCm-Lab") / path.relative_to(root)))
-    report.update({"zip": str(zip_path), "zip_sha256": hashlib.sha256(zip_path.read_bytes()).hexdigest(),
-                   "file_count": len(report["files"]), "passed": not report["hits"]})
+    report.update(
+        {
+            "zip": str(zip_path),
+            "zip_sha256": hashlib.sha256(zip_path.read_bytes()).hexdigest(),
+            "file_count": len(report["files"]),
+            "passed": not report["hits"],
+        }
+    )
     (out_dir / "EXPORT_REPORT.json").write_text(json.dumps(report, indent=2, ensure_ascii=False))
     shutil.rmtree(staging, ignore_errors=True)
     return report

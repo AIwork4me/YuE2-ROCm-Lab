@@ -4,6 +4,7 @@ Only this module knows absolute paths. They come from a private ``lab.toml``
 (never committed) so that every other module — and every public export — can be
 free of machine-specific locations.
 """
+
 from __future__ import annotations
 
 import os
@@ -42,12 +43,11 @@ class LabConfig:
         out = []
         if os.environ.get("YUE2_LAB_CONFIG"):
             out.append(Path(os.environ["YUE2_LAB_CONFIG"]).expanduser())
-        out += [REPO_ROOT / "lab.toml",
-                Path("~/.config/yue2_lab/lab.toml").expanduser()]
+        out += [REPO_ROOT / "lab.toml", Path("~/.config/yue2_lab/lab.toml").expanduser()]
         return out
 
     @classmethod
-    def load(cls, path: str | os.PathLike | None = None) -> "LabConfig":
+    def load(cls, path: str | os.PathLike | None = None) -> LabConfig:
         """Read ``lab.toml``; every path value is expanded and resolved."""
         candidates = [Path(path).expanduser()] if path else cls.search_paths()
         for candidate in candidates:
@@ -57,11 +57,12 @@ class LabConfig:
                 break
         else:
             raise ConfigError(
-                "lab.toml not found. Copy lab.example.toml to "
-                f"{candidates[0]} and fill in this machine's paths.")
+                f"lab.toml not found. Copy lab.example.toml to {candidates[0]} and fill in this machine's paths."
+            )
         known = {f.name: f for f in fields(cls)}
-        missing = [name for name in known if name not in data and name != "windows_gpu_instance"
-                   and name != "port_base"]
+        missing = [
+            name for name in known if name not in data and name != "windows_gpu_instance" and name != "port_base"
+        ]
         if missing:
             raise ConfigError(f"lab.toml is missing keys: {', '.join(missing)}")
         unknown = sorted(set(data) - set(known))
@@ -132,9 +133,19 @@ class LabConfig:
     def validate(self) -> None:
         problems = []
         # sglang_repo is created by ``prepare``; its absence is reported by doctor.
-        for name in ("private_dir", "rocm_root", "yue2_root", "flash_float_repo",
-                     "base_model", "int8_model", "vae_dir", "eval_root", "u_python", "u_src",
-                     "requests_dir"):
+        for name in (
+            "private_dir",
+            "rocm_root",
+            "yue2_root",
+            "flash_float_repo",
+            "base_model",
+            "int8_model",
+            "vae_dir",
+            "eval_root",
+            "u_python",
+            "u_src",
+            "requests_dir",
+        ):
             path = getattr(self, name)
             if not path.exists():
                 problems.append(f"{name}: missing {path}")
@@ -148,11 +159,19 @@ class LabConfig:
 
     def redacted(self) -> dict:
         """Configuration with every path replaced by its role, safe to print or publish."""
-        roles = {"private_dir": "<private>", "rocm_root": "<runtime-rocm101>",
-                 "yue2_root": "<research-root>", "sglang_repo": "<sglang-isolated-copy>",
-                 "flash_float_repo": "<flash-float>", "base_model": "<YuE2-3B>",
-                 "int8_model": "<YuE2-3B-INT8-H128>", "vae_dir": "<YuE2-Vae-legacy>",
-                 "eval_root": "<wsb_eval_rocm>", "u_python": "<u-official-venv-python>",
-                 "u_src": "<upstream-yue2-src>", "requests_dir": "<private-requests>"}
+        roles = {
+            "private_dir": "<private>",
+            "rocm_root": "<runtime-rocm101>",
+            "yue2_root": "<research-root>",
+            "sglang_repo": "<sglang-isolated-copy>",
+            "flash_float_repo": "<flash-float>",
+            "base_model": "<YuE2-3B>",
+            "int8_model": "<YuE2-3B-INT8-H128>",
+            "vae_dir": "<YuE2-Vae-legacy>",
+            "eval_root": "<wsb_eval_rocm>",
+            "u_python": "<u-official-venv-python>",
+            "u_src": "<upstream-yue2-src>",
+            "requests_dir": "<private-requests>",
+        }
         out = {f.name: roles.get(f.name, getattr(self, f.name)) for f in fields(self)}
         return out
