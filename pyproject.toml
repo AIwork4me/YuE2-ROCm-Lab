@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "yue2-rocm-lab"
+version = "0.1.0"
+description = "Step-by-step optimisation lab for YuE2 on one AMD Radeon RX 7900 XTX (ROCm 10.1, WSL2)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+# The ledger, the stage matrix, the planner and the comparison tables need only the
+# standard library, so the analysis half runs anywhere (CI, CPU-only machines).
+dependencies = []
+
+[project.optional-dependencies]
+# Audio checks, charts and the notebook runtime. On the lab host all of these are
+# already present in the validated ROCm virtual environment; nothing is installed
+# into that environment by this project.
+lab = ["matplotlib>=3.8", "numpy>=1.24", "soundfile>=0.12", "psutil>=5.9"]
+dev = ["pytest>=8", "nbformat", "nbclient", "ipykernel", "jupyterlab>=4"]
+
+[project.scripts]
+yue2-lab = "yue2_lab.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q"

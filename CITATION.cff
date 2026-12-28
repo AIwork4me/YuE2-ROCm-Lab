@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use YuE2-ROCm-Lab in your work, please cite it as below."
+title: "YuE2-ROCm-Lab: a five-level, evidence-first optimisation lab for YuE2 on a single AMD Radeon RX 7900 XTX with ROCm"
+type: software
+authors:
+  - name: "YuE2-ROCm-Lab contributors"
+    affiliation: "YuE2-ROCm-Lab"
+version: 0.1.0
+date-released: "2026-12-28"
+license: Apache-2.0
+abstract: >-
+  A teaching project that runs the real YuE2 model on one RX 7900 XTX (gfx1100, WSL2,
+  ROCm 10.1) through five implementations - BF16 baseline, INT8 H128 weights, fused
+  HIP activation quantisation, HIP graph replay and an optimised VAE decode policy -
+  changing exactly one topic per step. Every level is compared on request peak memory,
+  per-stage and end-to-end time, song length, RTF, seconds per minute of music, PER,
+  SongBench, MuQ-MuLan, AllMusicCaps and a private blind dual-player listening page.
+  Model weights are not included and remain under their own non-commercial terms.
+keywords:
+  - YuE2
+  - ROCm
+  - HIP
+  - RX 7900 XTX
+  - INT8 quantisation
+  - HIP graph
+  - audio generation
+  - teaching

@@ -1,0 +1,41 @@
+# Copy to `lab.toml` next to the repository (or ~/.config/yue2_lab/lab.toml) and
+# fill in the paths of THIS machine. The real file stays outside git: it names
+# private model caches and the validated runtime. Nothing here is downloaded by
+# the lab itself; see artifacts.lock and README "Prerequisites" for how each
+# component is obtained and verified at a fixed revision.
+
+# Directory for everything that must stay private: runs, receipts, audio,
+# lyrics, caches, listening pages, isolated runtime copies.
+private_dir = "/path/to/yue2-rocm-lab-private"
+
+# Validated ROCm 10.1 user space: a Python venv plus activate_rocm101.sh.
+rocm_root = "/path/to/runtime-rocm101"
+
+# Research workspace that holds the licensed local caches (models, evaluator).
+yue2_root = "/path/to/yue2-int8-blog-1.4"
+
+# Patched SGLang source tree used through PYTHONPATH (isolated copy) and the
+# flash-float checkout it depends on.
+sglang_repo = "/path/to/runtime/sglang"
+flash_float_repo = "/path/to/src/flash-float"
+
+# Models (local, licensed caches; never bundled).
+base_model = "/path/to/models/YuE2-3B"
+int8_model = "/path/to/models/YuE2-3B-int8-h128"
+vae_dir = "/path/to/models/YuE2-Vae-legacy"
+
+# Frozen WildSongBench evaluator bundle (wsb_eval.py, venvs, model weights).
+eval_root = "/path/to/assets/wsb_eval_rocm"
+
+# Official upstream pipeline "U": isolated venv with upstream dependency pins and
+# the verified upstream source directory (commit recorded in artifacts.lock).
+u_python = "/path/to/envs/u_official/bin/python"
+u_src = "/path/to/upstream/YuE-<commit>/src"
+
+# Original class requests (lyrics stay private).
+requests_dir = "/path/to/private/requests"
+
+# Windows performance-counter instance of the single lab GPU (whole-card sampler).
+windows_gpu_instance = "luid_0x00000000_0x00013af9_phys_0"
+# First TCP port tried for the generation server (one server at a time).
+port_base = 39500

@@ -1,0 +1,87 @@
+{
+  "schema": "yue2-lab-artifacts-lock/1",
+  "generated_utc": "2026-12-28T08:25:36Z",
+  "note": "Digests of the artifacts this lab measured. Fetch them yourself from the named repositories under their own terms; nothing here is redistributable.",
+  "weights": [
+    {
+      "role": "base_model.safetensors",
+      "repo": "m-a-p/YuE2-3B",
+      "revision": "8f24312f187763b9854adeec87e437e2b03bbff1",
+      "file": "model.safetensors",
+      "terms": "CC BY-NC 4.0 (see the model card)",
+      "bytes": 7261441640,
+      "sha256": "1d55c42c1a9875c34f5d736e15078449992b044e807ce2a138e6cf289a1e59e9",
+      "status": "present"
+    },
+    {
+      "role": "base_model.config",
+      "repo": "m-a-p/YuE2-3B",
+      "revision": "8f24312f187763b9854adeec87e437e2b03bbff1",
+      "file": "config.json",
+      "terms": "CC BY-NC 4.0 (see the model card)",
+      "bytes": 959,
+      "sha256": "ad3477bbef890bf98ae196c1e4b44779494a6231c4ab66f32708eabadf265329",
+      "status": "present"
+    },
+    {
+      "role": "int8_delta.safetensors",
+      "repo": "yiakwy-xpu-team/YuE2-3B-INT8-H128",
+      "revision": "039ec60a",
+      "file": "ar_int8.safetensors",
+      "terms": "CC BY-NC 4.0 (quant_config.json: license)",
+      "bytes": 1315008944,
+      "sha256": "20a95c25c4d0ebdeea164661adcfb8a6677b2a0a208e58634aabedd40fd5086d",
+      "status": "present"
+    },
+    {
+      "role": "int8_delta.quant_config",
+      "repo": "yiakwy-xpu-team/YuE2-3B-INT8-H128",
+      "revision": "039ec60a",
+      "file": "quant_config.json",
+      "terms": "CC BY-NC 4.0 (quant_config.json: license)",
+      "bytes": 14999,
+      "sha256": "22ad41c2c59ef7a8baba9acd5692ac3f2295a254d841851477c363968ed8f8dd",
+      "status": "present"
+    },
+    {
+      "role": "vae.safetensors",
+      "repo": "m-a-p/YuE2-Vae-legacy",
+      "revision": "b54118f0",
+      "file": "model.safetensors",
+      "terms": "CC BY-NC 4.0 (see the model card)",
+      "bytes": 530512720,
+      "sha256": "b6d283628913bb41145ba99e2314eef613905ee95f690eb70e8212d5f4965044",
+      "status": "present"
+    },
+    {
+      "role": "vae.config",
+      "repo": "m-a-p/YuE2-Vae-legacy",
+      "revision": "b54118f0",
+      "file": "config.json",
+      "terms": "CC BY-NC 4.0 (see the model card)",
+      "bytes": 1376,
+      "sha256": "a5053282e619d241155769b9b26751a5badd1f5644707ea3ebb0c6ed849a038c",
+      "status": "present"
+    }
+  ],
+  "code": {
+    "runtime": {
+      "source_head": "169e03ccba5af964ba833bb466d4ecab1c3f17c6",
+      "tracked_diff_sha256": "42a00e52981d1023351cc8aefe2a8d191d05c6681a9aaeeb5428431da94a2c8f",
+      "untracked_files": {
+        "python/sglang/srt/models/yue2/graph_audit.py": "99fa886c68c1f06674623fe0858fe51a79e0ad307d19facc96cc1554e77fe5c3"
+      },
+      "flash_float_head": "70a28e2439005d0a5b0458af8c2d2680ec90993e",
+      "runtime_id": "sglang-169e03ccb+wt42a00e52"
+    },
+    "upstream": {
+      "repo": "multimodal-art-projection/YuE",
+      "commit": "1116bea76032bee5668e5f097294d082fa0b84f0",
+      "commit_date": "2026-11-01T05:46:34Z"
+    },
+    "evaluator": {
+      "release_sha256": "072ab2eedd6d2ab57f2450d0abd670e2c8453f6f0f8625afac2e4cbf64759b41",
+      "files": 104
+    }
+  }
+}
